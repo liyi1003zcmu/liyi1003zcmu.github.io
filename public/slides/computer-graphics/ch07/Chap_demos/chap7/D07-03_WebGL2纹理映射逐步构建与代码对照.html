@@ -1,0 +1,2023 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D07-03 · WebGL2纹理映射：从几何到采样，再到光照</title>
+    <style>
+      /* 极简现代教材风格：高对比深蓝/青蓝/琥珀配色，适合教室投影 */
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --navy-primary: #153653;
+        --slate-secondary: #597083;
+        --cyan-accent: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --green-valid: #10b981;
+        --green-bg: #ecfdf5;
+        --amber-warn: #d97706;
+        --amber-bg: #fffbeb;
+        --border-light: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Roboto,
+          sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        background-color: var(--bg-page);
+        color: var(--navy-primary);
+        line-height: 1.45;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* 顶部标题与五步进度导航 */
+      header.top-bar {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border-light);
+        padding: 10px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .title-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .app-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        letter-spacing: 0.3px;
+      }
+
+      .step-nav-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      button.step-btn {
+        font-family: inherit;
+        font-size: 16px;
+        font-weight: 600;
+        padding: 6px 13px;
+        border-radius: 6px;
+        border: 1.5px solid var(--border-light);
+        background: var(--bg-page);
+        color: var(--navy-primary);
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+
+      button.step-btn:hover {
+        border-color: var(--cyan-accent);
+        background: #ffffff;
+      }
+
+      button.step-btn.active {
+        background: var(--cyan-accent);
+        color: #ffffff;
+        border-color: var(--cyan-accent);
+      }
+
+      button.nav-arrow-btn {
+        font-family: inherit;
+        font-size: 16px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1.5px solid var(--border-light);
+        background: #ffffff;
+        color: var(--navy-primary);
+        cursor: pointer;
+      }
+
+      button.nav-arrow-btn:hover:not(:disabled) {
+        border-color: var(--cyan-accent);
+        color: var(--cyan-dark);
+      }
+
+      button.nav-arrow-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* 次级共享控件工具条 */
+      .controls-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 18px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border-light);
+        font-size: 16px;
+      }
+
+      .ctrl-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+      }
+
+      .ctrl-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 500;
+      }
+
+      .ctrl-item label {
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      select,
+      button.ui-btn,
+      input[type='range'] {
+        font-family: inherit;
+        font-size: 15px;
+        color: var(--navy-primary);
+        background: #ffffff;
+        border: 1.5px solid var(--border-light);
+        border-radius: 6px;
+        padding: 4px 9px;
+        outline: none;
+      }
+
+      select:hover,
+      button.ui-btn:hover {
+        border-color: var(--cyan-accent);
+      }
+
+      button.ui-btn {
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      button.ui-btn.primary {
+        background: var(--cyan-accent);
+        color: #ffffff;
+        border-color: var(--cyan-accent);
+      }
+
+      button.ui-btn.primary:hover {
+        background: var(--cyan-dark);
+      }
+
+      input[type='range'] {
+        width: 90px;
+        padding: 0;
+        accent-color: var(--cyan-accent);
+        cursor: pointer;
+      }
+
+      input[type='checkbox'] {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--cyan-accent);
+        cursor: pointer;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+
+      /* 主体双栏工作区：左侧约55%，右侧约45% */
+      main.workspace {
+        display: grid;
+        grid-template-columns: 55fr 45fr;
+        gap: 18px;
+        padding: 14px 24px;
+        max-width: 1920px;
+        width: 100%;
+        margin: 0 auto;
+        flex: 1;
+      }
+
+      @media (max-width: 1120px) {
+        main.workspace {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      section.panel-box {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .panel-title {
+        font-size: 21px;
+        font-weight: 700;
+        color: var(--navy-primary);
+      }
+
+      .free-preview-badge {
+        background: var(--amber-bg);
+        color: var(--amber-warn);
+        border: 1px solid #fde68a;
+        padding: 3px 10px;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: 700;
+        display: none;
+      }
+
+      /* 左侧 WebGL 舞台 */
+      .gl-stage-wrap {
+        position: relative;
+        width: 100%;
+        height: 440px;
+        min-height: 360px;
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        overflow: hidden;
+        background: #ffffff;
+      }
+
+      canvas#gl-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+      }
+
+      canvas#gl-canvas:active {
+        cursor: grabbing;
+      }
+
+      /* 左侧右下角悬浮纹理资源卡 (第3~5步高亮或常驻预览) */
+      .tex-preview-card {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        padding: 8px 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        pointer-events: none;
+      }
+
+      .tex-preview-card.highlight-upload {
+        border-color: var(--cyan-accent);
+        background: var(--cyan-light);
+      }
+
+      canvas#tex-preview-canvas {
+        width: 84px;
+        height: 84px;
+        border: 1.5px solid var(--navy-primary);
+        border-radius: 4px;
+        image-rendering: pixelated;
+      }
+
+      .tex-meta {
+        font-size: 13px;
+        line-height: 1.4;
+        color: var(--navy-primary);
+      }
+
+      .status-tag {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-weight: 700;
+        font-size: 12px;
+        margin-bottom: 2px;
+      }
+
+      .status-tag.pending {
+        background: var(--amber-bg);
+        color: var(--amber-warn);
+        border: 1px solid #fde68a;
+      }
+
+      .status-tag.ready {
+        background: var(--green-bg);
+        color: #065f46;
+        border: 1px solid #a7f3d0;
+      }
+
+      /* 光照参数调节条（仅在光照模式启用时激活） */
+      .lighting-controls-row {
+        margin-top: 10px;
+        padding: 8px 12px;
+        background: var(--bg-page);
+        border: 1px solid var(--border-light);
+        border-radius: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 16px;
+        font-size: 15px;
+      }
+
+      .lighting-controls-row.disabled {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+
+      /* 右侧教学讲解与关键代码区 */
+      .step-axiom-box {
+        background: var(--cyan-light);
+        border-left: 4px solid var(--cyan-accent);
+        padding: 10px 14px;
+        border-radius: 6px;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        margin-bottom: 10px;
+      }
+
+      .step-detail-text {
+        font-size: 15px;
+        color: var(--slate-secondary);
+        margin-bottom: 10px;
+      }
+
+      .code-snippet-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #1e293b;
+        color: #94a3b8;
+        padding: 6px 12px;
+        border-radius: 6px 6px 0 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      pre.key-code-pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family: var(--font-mono);
+        font-size: 13.5px;
+        line-height: 1.48;
+        padding: 12px;
+        border-radius: 0 0 6px 6px;
+        overflow: auto;
+        max-height: 230px;
+        white-space: pre;
+        margin-bottom: 12px;
+      }
+
+      /* 资源关联图卡片 */
+      .pipeline-diagram {
+        background: var(--bg-page);
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-top: auto;
+      }
+
+      .diagram-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        margin-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .diagram-nodes {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+        text-align: center;
+        font-size: 13px;
+      }
+
+      .d-node {
+        background: #ffffff;
+        border: 1.5px solid var(--border-light);
+        border-radius: 6px;
+        padding: 6px 4px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        opacity: 0.45;
+        transition: all 0.2s;
+      }
+
+      .d-node.active-node {
+        opacity: 1;
+        border-color: var(--cyan-accent);
+        background: var(--cyan-light);
+      }
+
+      .d-node.bound-node {
+        opacity: 1;
+        border-color: var(--green-valid);
+        background: var(--green-bg);
+      }
+
+      .d-node strong {
+        font-size: 13px;
+        color: var(--navy-primary);
+      }
+
+      .d-node span {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--slate-secondary);
+        word-break: break-all;
+      }
+
+      /* 底部状态栏与可折叠完整源码 */
+      footer.bottom-bar {
+        max-width: 1920px;
+        width: calc(100% - 48px);
+        margin: 0 auto 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .status-strip {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        padding: 8px 16px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 18px;
+        font-size: 15px;
+      }
+
+      details.full-source-details {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        padding: 10px 16px;
+      }
+
+      details.full-source-details summary {
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--cyan-accent);
+        cursor: pointer;
+        outline: none;
+      }
+
+      .shader-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-top: 10px;
+      }
+
+      @media (max-width: 960px) {
+        .shader-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .shader-box pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.42;
+        padding: 10px;
+        border-radius: 6px;
+        overflow-x: auto;
+        white-space: pre;
+        margin-top: 6px;
+      }
+
+      #gl-fallback {
+        position: absolute;
+        inset: 0;
+        background: #ffffff;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        z-index: 30;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 顶部标题、五步进度与主要控件 -->
+    <header class="top-bar">
+      <div class="title-row">
+        <div class="app-title">WebGL2纹理映射：从几何到采样，再到光照</div>
+
+        <div class="step-nav-bar">
+          <button type="button" class="nav-arrow-btn" id="btn-prev" disabled>← 前一步</button>
+          <button type="button" class="step-btn active" data-step="1">① 纯色：位置VBO</button>
+          <button type="button" class="step-btn" data-step="2">② UV：属性与插值</button>
+          <button type="button" class="step-btn" data-step="3">③ 上传纹理资源</button>
+          <button type="button" class="step-btn" data-step="4">④ 绑定单元＋采样</button>
+          <button type="button" class="step-btn" data-step="5">⑤ 纹理＋漫反射光照</button>
+          <button type="button" class="nav-arrow-btn" id="btn-next">后一步 →</button>
+        </div>
+      </div>
+
+      <div class="controls-strip">
+        <div class="ctrl-group">
+          <div class="ctrl-item">
+            <label for="ctrl-render-mode">显示模式：</label>
+            <select id="ctrl-render-mode">
+              <option value="solid">纯色 (位置几何)</option>
+              <option value="uv">UV调试 (vec4(vUV, 0, 1))</option>
+              <option value="texture">纹理 (texture(uTex, vUV))</option>
+              <option value="lit">纹理＋光照 (Lambert漫反射)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-item">
+            <label for="ctrl-tex-unit">纹理单元：</label>
+            <select id="ctrl-tex-unit">
+              <option value="0" selected>单元 0 (gl.TEXTURE0)</option>
+              <option value="1">单元 1 (gl.TEXTURE1)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-item">
+            <label for="ctrl-filter">纹理过滤：</label>
+            <select id="ctrl-filter">
+              <option value="nearest" selected>最近邻 (NEAREST)</option>
+              <option value="linear">线性过滤 (LINEAR)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-item">
+            <label for="ctrl-zoom">相机距离：</label>
+            <input type="range" id="ctrl-zoom" min="2.4" max="6.5" step="0.1" value="3.8" />
+            <span class="mono" id="disp-zoom">3.8</span>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-item">
+            <label><input type="checkbox" id="chk-edges" checked /> 边线</label>
+            <label><input type="checkbox" id="chk-axes" checked /> 坐标轴</label>
+            <label><input type="checkbox" id="chk-face-labels" checked /> 面名与UV角点</label>
+            <label><input type="checkbox" id="chk-unit-badge" checked /> 单元号</label>
+            <label><input type="checkbox" id="chk-rotate" /> 自动旋转</label>
+          </div>
+          <button type="button" class="ui-btn" id="btn-reset-cam">重置视角</button>
+          <button type="button" class="ui-btn primary" id="btn-reset-all">重置全部</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主体双栏工作区 -->
+    <main class="workspace">
+      <!-- 左侧约55%：WebGL2 立方体渲染与纹理预览 -->
+      <section class="panel-box">
+        <div class="panel-header">
+          <h2 class="panel-title" id="left-panel-title">WebGL2 视口：步骤 ① 纯色立方体 (36顶点)</h2>
+          <span id="free-preview-alert" class="free-preview-badge"
+            >自由预览：当前效果不由步骤自动选择</span
+          >
+        </div>
+
+        <div class="gl-stage-wrap">
+          <canvas id="gl-canvas"></canvas>
+
+          <!-- 纹理资源预览悬浮卡 -->
+          <div class="tex-preview-card" id="tex-preview-card">
+            <canvas id="tex-preview-canvas" width="128" height="128"></canvas>
+            <div class="tex-meta">
+              <div><span class="status-tag pending" id="tex-upload-status">未上传至GPU</span></div>
+              <div class="mono">尺寸: 128×128 RGBA8</div>
+              <div class="mono" id="tex-filter-label">过滤: NEAREST (无mipmap)</div>
+              <div class="mono" id="tex-unit-label">单元: 0 | uTex = 0</div>
+            </div>
+          </div>
+
+          <div id="gl-fallback">
+            <h3 style="color: #b91c1c; margin-bottom: 8px">WebGL 2.0 不可用</h3>
+            <p id="gl-fallback-msg" style="color: var(--slate-secondary)">
+              当前浏览器未能创建 WebGL2 上下文，请启用硬件加速或更换现代浏览器。
+            </p>
+          </div>
+        </div>
+
+        <!-- 第5步光照参数控制条 -->
+        <div class="lighting-controls-row disabled" id="lighting-bar">
+          <div class="ctrl-item">
+            <label for="ctrl-ambient">环境比例 a：</label>
+            <input type="range" id="ctrl-ambient" min="0.0" max="0.6" step="0.05" value="0.25" />
+            <span class="mono" id="disp-ambient">a=0.25, d=0.75</span>
+          </div>
+          <div class="ctrl-item">
+            <label for="ctrl-light-az">光源方位角：</label>
+            <input type="range" id="ctrl-light-az" min="-180" max="180" step="5" value="35" />
+            <span class="mono" id="disp-light-az">35°</span>
+          </div>
+          <div class="ctrl-item">
+            <label for="ctrl-light-el">光源高度角：</label>
+            <input type="range" id="ctrl-light-el" min="-60" max="85" step="5" value="45" />
+            <span class="mono" id="disp-light-el">45°</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧约45%：当前步骤说明、关键语句与资源关联图 -->
+      <section class="panel-box">
+        <div class="panel-header">
+          <h2 class="panel-title" id="right-step-heading">步骤 ①：几何位置与顶点属性配置</h2>
+          <span
+            class="mono"
+            style="font-size: 14px; color: var(--cyan-accent)"
+            id="right-program-tag"
+            >Program: solidProg</span
+          >
+        </div>
+
+        <div class="step-axiom-box" id="step-axiom">“位置决定几何；当前尚未使用纹理采样。”</div>
+
+        <p class="step-detail-text" id="step-detail">
+          立方体边长为 2（局部坐标 -1 到 1），由 6 个独立面、12 个逆时针三角形、共 36
+          个非索引顶点构成。此时仅绑定位置 VBO 到 VAO 的 0 号属性槽。
+        </p>
+
+        <div class="code-snippet-header">
+          <span>当前步骤实际执行的关键语句（非独立完整程序）</span>
+          <span id="unit-binding-formula" class="mono" style="color: #38bdf8"
+            >gl.drawArrays(gl.TRIANGLES, 0, 36)</span
+          >
+        </div>
+        <pre class="key-code-pre" id="step-key-code"></pre>
+
+        <!-- 独立 WebGL 资源关联图 -->
+        <div class="pipeline-diagram">
+          <div class="diagram-title">
+            <span>WebGL2 资源与状态关联图（独立对象分工）</span>
+            <span class="mono" style="color: var(--cyan-dark)" id="diagram-link-summary"
+              >tex → 单元0的TEXTURE_2D绑定 ← uTex值0</span
+            >
+          </div>
+          <div class="diagram-nodes">
+            <div class="d-node active-node" id="node-vbo">
+              <strong>VBO 数据</strong>
+              <span id="node-vbo-desc">posVBO (36顶点)</span>
+            </div>
+            <div class="d-node active-node" id="node-vao">
+              <strong>VAO 配置</strong>
+              <span id="node-vao-desc">loc 0: aPosition</span>
+            </div>
+            <div class="d-node" id="node-tex">
+              <strong>纹理对象 tex</strong>
+              <span id="node-tex-desc">128×128 待上传</span>
+            </div>
+            <div class="d-node" id="node-unit">
+              <strong>纹理单元</strong>
+              <span id="node-unit-desc">TEXTURE0 未绑定</span>
+            </div>
+            <div class="d-node" id="node-sampler">
+              <strong>sampler2D</strong>
+              <span id="node-sampler-desc">uTex 未使用</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部状态条与可折叠完整着色器源码 -->
+    <footer class="bottom-bar">
+      <div class="status-strip">
+        <span
+          >顶点数: <strong class="mono">36</strong> | 三角形数:
+          <strong class="mono">12</strong></span
+        >
+        <span
+          >当前步骤: <strong id="stat-step">① 纯色</strong> | 实际渲染模式:
+          <strong id="stat-mode" style="color: var(--cyan-accent)">纯色</strong></span
+        >
+        <span
+          >纹理: <strong class="mono">128×128</strong> (<span id="stat-filter">NEAREST</span>,
+          不使用mipmap)</span
+        >
+        <span
+          >当前单元: <strong class="mono" id="stat-unit">0</strong> | 相机距离:
+          <strong class="mono" id="stat-dist">3.8</strong> | 光照:
+          <strong id="stat-lit">关闭</strong></span
+        >
+      </div>
+
+      <details class="full-source-details">
+        <summary>展开／收起：当前着色器完整源码 (GLSL ES 3.00 实际编译文本) 与机制说明</summary>
+        <p style="font-size: 14px; color: var(--slate-secondary); margin-top: 8px">
+          说明：跨不同立方体面可以有UV接缝；同一面两个三角形共享端点UV应连续。本Demo采用教学用简化颜色计算：I
+          = a + d·max(N·L, 0)，C_out = C_tex · I，省略sRGB线性化、色调映射与阴影。
+        </p>
+        <div class="shader-grid">
+          <div class="shader-box">
+            <strong style="font-size: 15px">当前激活顶点着色器 (Vertex Shader)</strong>
+            <pre id="full-vs-code"></pre>
+          </div>
+          <div class="shader-box">
+            <strong style="font-size: 15px">当前激活片元着色器 (Fragment Shader)</strong>
+            <pre id="full-fs-code"></pre>
+          </div>
+        </div>
+      </details>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =========================================================================
+        // 1. 轻量级 3D 向量与矩阵数学库
+        // =========================================================================
+        const Vec3 = {
+          sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+          dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+          cross: (a, b) => [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+          ],
+          normalize: (v) => {
+            const l = Math.hypot(v[0], v[1], v[2]);
+            return l > 1e-8 ? [v[0] / l, v[1] / l, v[2] / l] : [0, 1, 0];
+          },
+        };
+
+        const Mat4 = {
+          identity() {
+            const m = new Float32Array(16);
+            m[0] = m[5] = m[10] = m[15] = 1;
+            return m;
+          },
+          perspective(fovRad, aspect, near, far) {
+            const m = new Float32Array(16);
+            const f = 1.0 / Math.tan(fovRad * 0.5);
+            m[0] = f / aspect;
+            m[5] = f;
+            m[10] = (far + near) / (near - far);
+            m[11] = -1;
+            m[14] = (2 * far * near) / (near - far);
+            return m;
+          },
+          lookAt(eye, target, up) {
+            const z = Vec3.normalize(Vec3.sub(eye, target));
+            const x = Vec3.normalize(Vec3.cross(up, z));
+            const y = Vec3.cross(z, x);
+            const m = new Float32Array(16);
+            m[0] = x[0];
+            m[1] = y[0];
+            m[2] = z[0];
+            m[3] = 0;
+            m[4] = x[1];
+            m[5] = y[1];
+            m[6] = z[1];
+            m[7] = 0;
+            m[8] = x[2];
+            m[9] = y[2];
+            m[10] = z[2];
+            m[11] = 0;
+            m[12] = -Vec3.dot(x, eye);
+            m[13] = -Vec3.dot(y, eye);
+            m[14] = -Vec3.dot(z, eye);
+            m[15] = 1;
+            return m;
+          },
+          multiply(a, b) {
+            const out = new Float32Array(16);
+            for (let c = 0; c < 4; c++) {
+              for (let r = 0; r < 4; r++) {
+                out[c * 4 + r] =
+                  a[0 * 4 + r] * b[c * 4 + 0] +
+                  a[1 * 4 + r] * b[c * 4 + 1] +
+                  a[2 * 4 + r] * b[c * 4 + 2] +
+                  a[3 * 4 + r] * b[c * 4 + 3];
+              }
+            }
+            return out;
+          },
+          fromRotationXY(rotX, rotY) {
+            const cx = Math.cos(rotX),
+              sx = Math.sin(rotX);
+            const cy = Math.cos(rotY),
+              sy = Math.sin(rotY);
+            const m = new Float32Array(16);
+            m[0] = cy;
+            m[1] = sx * sy;
+            m[2] = -cx * sy;
+            m[3] = 0;
+            m[4] = 0;
+            m[5] = cx;
+            m[6] = sx;
+            m[7] = 0;
+            m[8] = sy;
+            m[9] = -sx * cy;
+            m[10] = cosX = cx * cy;
+            m[11] = 0;
+            m[15] = 1;
+            return m;
+          },
+          normalMatrix3x3(m4) {
+            // 计算左上 3x3 的逆转置矩阵
+            const a00 = m4[0],
+              a01 = m4[1],
+              a02 = m4[2];
+            const a10 = m4[4],
+              a11 = m4[5],
+              a12 = m4[6];
+            const a20 = m4[8],
+              a21 = m4[9],
+              a22 = m4[10];
+            const b01 = a22 * a11 - a12 * a21;
+            const b11 = -a22 * a10 + a12 * a20;
+            const b21 = a21 * a10 - a11 * a20;
+            let det = a00 * b01 + a01 * b11 + a02 * b21;
+            if (!det) return new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+            det = 1.0 / det;
+            return new Float32Array([
+              b01 * det,
+              (-a22 * a01 + a02 * a21) * det,
+              (a12 * a01 - a02 * a11) * det,
+              b11 * det,
+              (a22 * a00 - a02 * a20) * det,
+              (-a12 * a00 + a02 * a10) * det,
+              b21 * det,
+              (-a21 * a00 + a01 * a20) * det,
+              (a11 * a00 - a01 * a10) * det,
+            ]);
+          },
+          transformPoint(m, p) {
+            const x = p[0],
+              y = p[1],
+              z = p[2];
+            const w = m[3] * x + m[7] * y + m[11] * z + m[15] || 1.0;
+            return [
+              (m[0] * x + m[4] * y + m[8] * z + m[12]) / w,
+              (m[1] * x + m[5] * y + m[9] * z + m[13]) / w,
+              (m[2] * x + m[6] * y + m[10] * z + m[14]) / w,
+            ];
+          },
+        };
+
+        // =========================================================================
+        // 2. 立方体 36 个非索引顶点生成 (边长为 2，坐标 [-1, 1]，外部观察逆时针)
+        // =========================================================================
+        function createCube36Data() {
+          // 每个面 4 个角点 (左下 BL, 右下 BR, 右上 TR, 左上 TL) 与固定法线
+          const faces = [
+            {
+              name: '+Z 前面',
+              normal: [0, 0, 1],
+              bl: [-1, -1, 1],
+              br: [1, -1, 1],
+              tr: [1, 1, 1],
+              tl: [-1, 1, 1],
+            },
+            {
+              name: '-Z 背面',
+              normal: [0, 0, -1],
+              bl: [1, -1, -1],
+              br: [-1, -1, -1],
+              tr: [-1, 1, -1],
+              tl: [1, 1, -1],
+            },
+            {
+              name: '+X 右面',
+              normal: [1, 0, 0],
+              bl: [1, -1, 1],
+              br: [1, -1, -1],
+              tr: [1, 1, -1],
+              tl: [1, 1, 1],
+            },
+            {
+              name: '-X 左面',
+              normal: [-1, 0, 0],
+              bl: [-1, -1, -1],
+              br: [-1, -1, 1],
+              tr: [-1, 1, 1],
+              tl: [-1, 1, -1],
+            },
+            {
+              name: '+Y 顶面',
+              normal: [0, 1, 0],
+              bl: [-1, 1, 1],
+              br: [1, 1, 1],
+              tr: [1, 1, -1],
+              tl: [-1, 1, -1],
+            },
+            {
+              name: '-Y 底面',
+              normal: [0, -1, 0],
+              bl: [-1, -1, -1],
+              br: [1, -1, -1],
+              tr: [1, -1, 1],
+              tl: [-1, -1, 1],
+            },
+          ];
+
+          const positions = [];
+          const uvs = [];
+          const normals = [];
+          const edgeLines = [];
+
+          faces.forEach((f) => {
+            // 逆时针两个三角形: (BL, BR, TR) 和 (BL, TR, TL)，共享端点 UV 完全一致
+            const triVerts = [
+              { pos: f.bl, uv: [0, 0] },
+              { pos: f.br, uv: [1, 0] },
+              { pos: f.tr, uv: [1, 1] },
+              { pos: f.bl, uv: [0, 0] },
+              { pos: f.tr, uv: [1, 1] },
+              { pos: f.tl, uv: [0, 1] },
+            ];
+            triVerts.forEach((v) => {
+              positions.push(...v.pos);
+              uvs.push(...v.uv);
+              normals.push(...f.normal);
+            });
+
+            // 面边界线（轻微向外扩展 0.002 防止深度冲突）
+            const eps = 0.002;
+            const off = f.normal.map((n) => n * eps);
+            const p0 = f.bl.map((c, k) => c + off[k]);
+            const p1 = f.br.map((c, k) => c + off[k]);
+            const p2 = f.tr.map((c, k) => c + off[k]);
+            const p3 = f.tl.map((c, k) => c + off[k]);
+            edgeLines.push(...p0, ...p1, ...p1, ...p2, ...p2, ...p3, ...p3, ...p0);
+          });
+
+          return {
+            positions: new Float32Array(positions), // 36 * 3 = 108 floats
+            uvs: new Float32Array(uvs), // 36 * 2 = 72 floats
+            normals: new Float32Array(normals), // 36 * 3 = 108 floats
+            edgeLines: new Float32Array(edgeLines),
+            faces,
+          };
+        }
+
+        // =========================================================================
+        // 3. 程序生成 128×128 RGBA8 纹理 (第0行代表纹理低 v 侧，不依赖 UNPACK_FLIP_Y)
+        // =========================================================================
+        const TEX_W = 128;
+        const TEX_H = 128;
+
+        function createProgrammaticTextureBytes() {
+          const pixels = new Uint8Array(TEX_W * TEX_H * 4);
+          const setPx = (x, y, r, g, b) => {
+            if (x < 0 || x >= TEX_W || y < 0 || y >= TEX_H) return;
+            const idx = (y * TEX_W + x) * 4;
+            pixels[idx] = r;
+            pixels[idx + 1] = g;
+            pixels[idx + 2] = b;
+            pixels[idx + 3] = 255;
+          };
+
+          // 1. 8×8 基础棋盘格 (浅灰白与淡青蓝交替)
+          for (let y = 0; y < TEX_H; y++) {
+            const tileY = Math.floor(y / 16);
+            for (let x = 0; x < TEX_W; x++) {
+              const tileX = Math.floor(x / 16);
+              const isOdd = (tileX + tileY) % 2 === 1;
+              if (isOdd) {
+                setPx(x, y, 214, 234, 242); // 淡青蓝
+              } else {
+                setPx(x, y, 246, 249, 252); // 浅灰白
+              }
+            }
+          }
+
+          // 2. 四周细边框 + 左下角(低u, 低v)不对称角标 (琥珀色方块，便于辨认方向与翻转)
+          for (let y = 4; y < 26; y++) {
+            for (let x = 4; x < 26; x++) {
+              setPx(x, y, 217, 119, 6); // 琥珀色角标
+            }
+          }
+
+          // 3. 中央向上箭头 (指向高 v 方向)
+          for (let y = 34; y <= 84; y++) {
+            for (let x = 60; x <= 67; x++) {
+              setPx(x, y, 17, 135, 155); // 青蓝箭杆
+            }
+          }
+          for (let dy = 0; dy <= 18; dy++) {
+            const y = 84 - dy;
+            for (let dx = -dy; dx <= dy; dx++) {
+              setPx(64 + dx, y, 17, 135, 155); // 青蓝箭头三角
+            }
+          }
+
+          // 4. 高 v 区域像素字形 "TOP" (y = 98..112，清晰指示纹理顶部)
+          const drawRect = (x0, y0, w, h) => {
+            for (let yy = y0; yy < y0 + h; yy++) {
+              for (let xx = x0; xx < x0 + w; xx++) {
+                setPx(xx, yy, 21, 54, 83); // 深海军蓝
+              }
+            }
+          };
+          // 'T'
+          drawRect(38, 109, 14, 3);
+          drawRect(43, 98, 4, 11);
+          // 'O'
+          drawRect(57, 109, 12, 3);
+          drawRect(57, 98, 12, 3);
+          drawRect(57, 98, 3, 14);
+          drawRect(66, 98, 3, 14);
+          // 'P'
+          drawRect(74, 98, 3, 14);
+          drawRect(74, 109, 11, 3);
+          drawRect(74, 104, 11, 3);
+          drawRect(82, 104, 3, 8);
+
+          return pixels;
+        }
+
+        // 在左侧悬浮预览 Canvas 上绘制纹理（显式翻转 row 使得 y=0 显示在底部，与 UV 约定一致）
+        function drawPreviewTexture(pixels) {
+          const pCanvas = document.getElementById('tex-preview-canvas');
+          const pCtx = pCanvas.getContext('2d');
+          const imgData = pCtx.createImageData(TEX_W, TEX_H);
+          for (let y = 0; y < TEX_H; y++) {
+            const srcRow = TEX_H - 1 - y;
+            const srcOff = srcRow * TEX_W * 4;
+            const dstOff = y * TEX_W * 4;
+            imgData.data.set(pixels.subarray(srcOff, srcOff + TEX_W * 4), dstOff);
+          }
+          pCtx.putImageData(imgData, 0, 0);
+        }
+
+        // =========================================================================
+        // 4. 四套真实编译运行的 GLSL ES 3.00 着色器源码（固定属性槽: 0=Pos, 1=UV, 2=Norm）
+        // =========================================================================
+        const SHADERS = {
+          solid: {
+            name: 'solidProg (纯色几何)',
+            vs: `#version 300 es
+layout(location = 0) in vec3 aPosition;
+
+uniform mat4 uModel;
+uniform mat4 uView;
+uniform mat4 uProjection;
+
+void main() {
+    gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+}`,
+            fs: `#version 300 es
+precision highp float;
+
+uniform vec3 uSolidColor;
+layout(location = 0) out vec4 fragColor;
+
+void main() {
+    // 尚未使用纹理采样，直接输出常量纯色
+    fragColor = vec4(uSolidColor, 1.0);
+}`,
+          },
+
+          uv: {
+            name: 'uvProg (UV属性可视化)',
+            vs: `#version 300 es
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec2 aTexCoord;
+
+uniform mat4 uModel;
+uniform mat4 uView;
+uniform mat4 uProjection;
+
+out vec2 vUV;
+
+void main() {
+    vUV = aTexCoord;
+    gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+}`,
+            fs: `#version 300 es
+precision highp float;
+
+in vec2 vUV;
+layout(location = 0) out vec4 fragColor;
+
+void main() {
+    // 把插值后的 UV 编码成红/绿颜色用于观察，尚未读取纹理图像
+    fragColor = vec4(vUV, 0.0, 1.0);
+}`,
+          },
+
+          texture: {
+            name: 'texProg (sampler2D 真正纹理采样)',
+            vs: `#version 300 es
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec2 aTexCoord;
+
+uniform mat4 uModel;
+uniform mat4 uView;
+uniform mat4 uProjection;
+
+out vec2 vUV;
+
+void main() {
+    vUV = aTexCoord;
+    gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+}`,
+            fs: `#version 300 es
+precision highp float;
+
+in vec2 vUV;
+uniform sampler2D uTex;
+layout(location = 0) out vec4 fragColor;
+
+void main() {
+    // 通过 uTex 绑定的纹理单元执行真实 2D 纹理采样
+    fragColor = texture(uTex, vUV);
+}`,
+          },
+
+          lit: {
+            name: 'litProg (纹理反照率 × Lambert 漫反射)',
+            vs: `#version 300 es
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec2 aTexCoord;
+layout(location = 2) in vec3 aNormal;
+
+uniform mat4 uModel;
+uniform mat4 uView;
+uniform mat4 uProjection;
+uniform mat3 uNormalMatrix;
+
+out vec2 vUV;
+out vec3 vWorldNormal;
+
+void main() {
+    vUV = aTexCoord;
+    vWorldNormal = uNormalMatrix * aNormal;
+    gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+}`,
+            fs: `#version 300 es
+precision highp float;
+
+in vec2 vUV;
+in vec3 vWorldNormal;
+
+uniform sampler2D uTex;
+uniform vec3 uLightDir;    // 从表面指向光源的单位方向 L
+uniform float uAmbient;    // 环境项 a
+uniform float uDiffuse;    // 漫反射强度 d
+
+layout(location = 0) out vec4 fragColor;
+
+void main() {
+    vec3 N = normalize(vWorldNormal);
+    vec3 L = normalize(uLightDir);
+    float diff = max(dot(N, L), 0.0);
+    float intensity = uAmbient + uDiffuse * diff;
+
+    vec4 texColor = texture(uTex, vUV);
+    fragColor = vec4(texColor.rgb * intensity, texColor.a);
+}`,
+          },
+        };
+
+        // =========================================================================
+        // 5. 五步教学配置表（严格对应步骤、渲染模式、关键语句与资源状态）
+        // =========================================================================
+        const STEP_CONFIGS = {
+          1: {
+            title: '① 纯色：位置VBO',
+            heading: '步骤 ①：几何位置与顶点属性配置',
+            defaultMode: 'solid',
+            axiom: '“位置决定几何；当前尚未使用纹理采样。”',
+            detail:
+              '立方体边长为 2（局部坐标 -1 到 1），由 6 个独立面、12 个逆时针三角形、共 36 个非索引顶点构成。此时仅绑定位置 VBO 到 VAO 的 0 号属性槽。',
+            keyCode: `// 1. 创建并上传 36 个顶点的局部位置数据
+const posVBO = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, posVBO);
+gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+
+// 2. 在 VAO 中配置 location = 0 属性指针
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+// 3. 顶点着色器变换并输出常量纯色
+gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+fragColor = vec4(uSolidColor, 1.0);`,
+          },
+          2: {
+            title: '② UV：属性与插值',
+            heading: '步骤 ②：UV 顶点属性输入与光栅化插值',
+            defaultMode: 'uv',
+            axiom: '“此处把UV编码成颜色用于观察，不是纹理采样。”',
+            detail:
+              '为 36 个顶点配置独立的 UV VBO（每面左下(0,0)到右上(1,1)，同面共享端点UV连续）。光栅化器对三角形内部执行透视校正插值，片元将 (u, v) 输出为 (R, G) 分量。',
+            keyCode: `// 1. 上传 36 个顶点的 UV 坐标到独立 uvVBO
+const uvVBO = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, uvVBO);
+gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+
+// 2. 顶点着色器传递 UV，片元着色器接收插值后的 vUV
+vUV = aTexCoord;
+fragColor = vec4(vUV, 0.0, 1.0); // 仅可视化 UV，未读取纹理`,
+          },
+          3: {
+            title: '③ 上传纹理资源',
+            heading: '步骤 ③：创建纹理对象与上传像素数据',
+            defaultMode: 'uv',
+            axiom: '“纹理资源已准备；当前立方体仍使用UV调试着色器。”',
+            detail:
+              '在 CPU 生成 128×128 RGBA8 像素数组后，必须先创建纹理对象并绑定到 TEXTURE_2D 目标，才能调用 texImage2D 上传数据与设置过滤/寻址参数。',
+            keyCode: `// 1. 创建纹理对象并绑定到当前活动单元的 TEXTURE_2D 目标（上传前必须绑定）
+const tex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, tex);
+
+// 2. 上传 128×128 RGBA8 原始字节数据（第0行代表低v侧）
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+// 3. 设置过滤与边缘钳制参数（不使用 mipmap）
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);`,
+          },
+          4: {
+            title: '④ 绑定单元＋采样',
+            heading: '步骤 ④：激活纹理单元、关联 sampler2D 与真正采样',
+            defaultMode: 'texture',
+            axiom: '“sampler保存单元索引，不保存纹理对象。”',
+            detail:
+              '通过 activeTexture 选择纹理单元 n 并绑定 tex，再向着色器 uniform sampler2D uTex 传入整数单元索引 n（而非 gl.TEXTURE0 枚举值），片元执行 texture(uTex, vUV) 采样。',
+            keyCode: `// 1. 激活纹理单元 unitIndex 并绑定纹理对象 tex
+gl.activeTexture(gl.TEXTURE0 + unitIndex);
+gl.bindTexture(gl.TEXTURE_2D, tex);
+
+// 2. 切换纹理采样程序并把单元编号 (0 或 1) 传给 sampler2D uniform
+gl.useProgram(texProgram);
+gl.uniform1i(uTexLoc, unitIndex);
+
+// 3. 片元着色器执行真正的纹理查询
+uniform sampler2D uTex;
+fragColor = texture(uTex, vUV);`,
+          },
+          5: {
+            title: '⑤ 纹理＋漫反射光照',
+            heading: '步骤 ⑤：法线属性与 Lambert 漫反射调制',
+            defaultMode: 'lit',
+            axiom: '“纹理提供反照率，法线与光照方向决定明暗。”',
+            detail:
+              '启用 2 号属性槽的法线 VBO，利用模型矩阵左上 3×3 逆转置矩阵将法线变换到世界空间。片元归一化法线后计算 I = a + d·max(N·L, 0)，与纹理采样色相乘。',
+            keyCode: `// 1. 启用法线 VBO (location = 2) 并上传逆转置法线矩阵
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+gl.uniformMatrix3fv(uNormalMatrixLoc, false, normalMatrix);
+
+// 2. 片元着色器计算世界空间 Lambert 漫反射并调制纹理反照率
+vec3 N = normalize(vWorldNormal);
+float diff = max(dot(N, normalize(uLightDir)), 0.0);
+float intensity = uAmbient + uDiffuse * diff;
+vec4 texColor = texture(uTex, vUV);
+fragColor = vec4(texColor.rgb * intensity, texColor.a);`,
+          },
+        };
+
+        // =========================================================================
+        // 6. 应用状态管理
+        // =========================================================================
+        const state = {
+          step: 1,
+          renderMode: 'solid', // 'solid' | 'uv' | 'texture' | 'lit'
+          isFreeOverride: false, // 用户手动切换了与当前步骤不一致的显示模式
+          textureUploaded: false, // 第3步及之后置为 true
+          texUnit: 0, // 0 | 1
+          filterMode: 'nearest', // 'nearest' | 'linear'
+          showEdges: true,
+          showAxes: true,
+          showFaceLabels: true,
+          showUnitBadge: true,
+          autoRotate: false,
+          camera: { yaw: 0.55, pitch: 0.38, dist: 3.8 },
+          lighting: {
+            ambient: 0.25, // a
+            lightAzimuth: 35, // 度
+            lightElevation: 45, // 度
+          },
+        };
+
+        const cubeData = createCube36Data();
+        const texPixels = createProgrammaticTextureBytes();
+        drawPreviewTexture(texPixels);
+
+        // =========================================================================
+        // 7. WebGL2 初始化与资源懒/一次性分配
+        // =========================================================================
+        const glCanvas = document.getElementById('gl-canvas');
+        const gl = glCanvas.getContext('webgl2', { antialias: true, alpha: false });
+        let glRes = null;
+
+        function initWebGL2() {
+          if (!gl) {
+            document.getElementById('gl-fallback').style.display = 'flex';
+            return false;
+          }
+
+          const compile = (type, src) => {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+              throw new Error(gl.getShaderInfoLog(s) || 'Shader compile error');
+            }
+            return s;
+          };
+
+          const buildProgram = (key) => {
+            const def = SHADERS[key];
+            const p = gl.createProgram();
+            gl.attachShader(p, compile(gl.VERTEX_SHADER, def.vs));
+            gl.attachShader(p, compile(gl.FRAGMENT_SHADER, def.fs));
+            gl.linkProgram(p);
+            if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+              throw new Error(gl.getProgramInfoLog(p) || 'Program link error');
+            }
+            // 每个 program 独立缓存其所需的 uniform 位置，避免跨程序混用
+            return {
+              program: p,
+              uModel: gl.getUniformLocation(p, 'uModel'),
+              uView: gl.getUniformLocation(p, 'uView'),
+              uProjection: gl.getUniformLocation(p, 'uProjection'),
+              uSolidColor: gl.getUniformLocation(p, 'uSolidColor'),
+              uTex: gl.getUniformLocation(p, 'uTex'),
+              uNormalMatrix: gl.getUniformLocation(p, 'uNormalMatrix'),
+              uLightDir: gl.getUniformLocation(p, 'uLightDir'),
+              uAmbient: gl.getUniformLocation(p, 'uAmbient'),
+              uDiffuse: gl.getUniformLocation(p, 'uDiffuse'),
+            };
+          };
+
+          try {
+            const programs = {
+              solid: buildProgram('solid'),
+              uv: buildProgram('uv'),
+              texture: buildProgram('texture'),
+              lit: buildProgram('lit'),
+            };
+
+            // 创建共享立方体 VAO 与三个独立 VBO（位置0, UV 1, 法线2）
+            const cubeVao = gl.createVertexArray();
+            gl.bindVertexArray(cubeVao);
+
+            const posVBO = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, posVBO);
+            gl.bufferData(gl.ARRAY_BUFFER, cubeData.positions, gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(0);
+            gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+            const uvVBO = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, uvVBO);
+            gl.bufferData(gl.ARRAY_BUFFER, cubeData.uvs, gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(1);
+            gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+
+            const normVBO = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, normVBO);
+            gl.bufferData(gl.ARRAY_BUFFER, cubeData.normals, gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(2);
+            gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+
+            // 边线与坐标轴辅助 VAO
+            const lineVao = gl.createVertexArray();
+            gl.bindVertexArray(lineVao);
+            const lineVBO = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, lineVBO);
+            gl.enableVertexAttribArray(0);
+            gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+            gl.bindVertexArray(null);
+
+            // 预先创建纹理对象句柄（在到达步骤3或需要纹理时执行 texImage2D 上传）
+            const tex = gl.createTexture();
+
+            glRes = {
+              programs,
+              cubeVao,
+              posVBO,
+              uvVBO,
+              normVBO,
+              lineVao,
+              lineVBO,
+              tex,
+            };
+            return true;
+          } catch (err) {
+            document.getElementById('gl-fallback-msg').textContent =
+              'WebGL2 初始化/编译错误：' + err.message;
+            document.getElementById('gl-fallback').style.display = 'flex';
+            return false;
+          }
+        }
+
+        /**
+         * 执行真实纹理绑定与上传 (步骤3+ 或自由切换至纹理模式时触发)
+         */
+        function ensureTextureUploadedAndBound() {
+          if (!gl || !glRes) return;
+
+          // 1. 激活目标单元并绑定纹理对象
+          gl.activeTexture(gl.TEXTURE0 + state.texUnit);
+          gl.bindTexture(gl.TEXTURE_2D, glRes.tex);
+
+          // 2. 首次上传时调用 texImage2D 写入 128×128 RGBA8 像素
+          if (!state.textureUploaded) {
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.texImage2D(
+              gl.TEXTURE_2D,
+              0,
+              gl.RGBA8,
+              TEX_W,
+              TEX_H,
+              0,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              texPixels,
+            );
+            state.textureUploaded = true;
+          }
+
+          // 3. 更新过滤与寻址参数（不使用 mipmap）
+          const glFilter = state.filterMode === 'nearest' ? gl.NEAREST : gl.LINEAR;
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, glFilter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, glFilter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+
+        // =========================================================================
+        // 8. 二维叠加标注层（面名、UV角点、世界坐标轴标签、纹理单元状态）
+        // =========================================================================
+        const overlayCanvas = document.createElement('canvas');
+        overlayCanvas.style.position = 'absolute';
+        overlayCanvas.style.inset = '0';
+        overlayCanvas.style.width = '100%';
+        overlayCanvas.style.height = '100%';
+        overlayCanvas.style.pointerEvents = 'none';
+        glCanvas.parentElement.appendChild(overlayCanvas);
+        const ovCtx = overlayCanvas.getContext('2d');
+
+        function getWorldLightDir() {
+          const az = (state.lighting.lightAzimuth * Math.PI) / 180;
+          const el = (state.lighting.lightElevation * Math.PI) / 180;
+          const cosEl = Math.cos(el);
+          return Vec3.normalize([Math.sin(az) * cosEl, Math.sin(el), Math.cos(az) * cosEl]);
+        }
+
+        function renderScene() {
+          const rect = glCanvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          const W = Math.max(100, Math.round(rect.width * dpr));
+          const H = Math.max(100, Math.round(rect.height * dpr));
+
+          if (glCanvas.width !== W || glCanvas.height !== H) {
+            glCanvas.width = W;
+            glCanvas.height = H;
+          }
+          if (overlayCanvas.width !== W || overlayCanvas.height !== H) {
+            overlayCanvas.width = W;
+            overlayCanvas.height = H;
+          }
+
+          const aspect = W / H;
+          const proj = Mat4.perspective((40 * Math.PI) / 180, aspect, 0.1, 50.0);
+          const { yaw, pitch, dist } = state.camera;
+          const eye = [
+            dist * Math.cos(pitch) * Math.sin(yaw),
+            dist * Math.sin(pitch),
+            dist * Math.cos(pitch) * Math.cos(yaw),
+          ];
+          const view = Mat4.lookAt(eye, [0, 0, 0], [0, 1, 0]);
+          const model = Mat4.identity();
+          const normalMat = Mat4.normalMatrix3x3(model);
+          const vp = Mat4.multiply(proj, view);
+
+          if (gl && glRes) {
+            // 若当前处于第3步及以上，或用户切换到了需要纹理的显示模式，确保纹理已绑定并上传
+            if (state.step >= 3 || state.renderMode === 'texture' || state.renderMode === 'lit') {
+              ensureTextureUploadedAndBound();
+            }
+
+            gl.viewport(0, 0, W, H);
+            gl.clearColor(0.973, 0.98, 0.988, 1.0);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.enable(gl.DEPTH_TEST);
+            gl.enable(gl.CULL_FACE);
+            gl.cullFace(gl.BACK);
+
+            const progObj = glRes.programs[state.renderMode];
+            gl.useProgram(progObj.program);
+
+            gl.uniformMatrix4fv(progObj.uModel, false, model);
+            gl.uniformMatrix4fv(progObj.uView, false, view);
+            gl.uniformMatrix4fv(progObj.uProjection, false, proj);
+
+            if (state.renderMode === 'solid' && progObj.uSolidColor) {
+              gl.uniform3f(progObj.uSolidColor, 0.067, 0.529, 0.608); // 主题青蓝 #11879B
+            }
+
+            if ((state.renderMode === 'texture' || state.renderMode === 'lit') && progObj.uTex) {
+              gl.activeTexture(gl.TEXTURE0 + state.texUnit);
+              gl.bindTexture(gl.TEXTURE_2D, glRes.tex);
+              gl.uniform1i(progObj.uTex, state.texUnit);
+            }
+
+            if (state.renderMode === 'lit') {
+              const a = state.lighting.ambient;
+              const d = Math.max(0, 1.0 - a);
+              const lightDir = getWorldLightDir();
+              if (progObj.uNormalMatrix)
+                gl.uniformMatrix3fv(progObj.uNormalMatrix, false, normalMat);
+              if (progObj.uLightDir) gl.uniform3fv(progObj.uLightDir, lightDir);
+              if (progObj.uAmbient) gl.uniform1f(progObj.uAmbient, a);
+              if (progObj.uDiffuse) gl.uniform1f(progObj.uDiffuse, d);
+            }
+
+            // 绘制 36 个非索引顶点构成的 12 个三角形
+            gl.bindVertexArray(glRes.cubeVao);
+            gl.drawArrays(gl.TRIANGLES, 0, 36);
+
+            // 叠加边线与坐标轴 (使用 solidProg)
+            const solidProg = glRes.programs.solid;
+            gl.useProgram(solidProg.program);
+            gl.uniformMatrix4fv(solidProg.uModel, false, model);
+            gl.uniformMatrix4fv(solidProg.uView, false, view);
+            gl.uniformMatrix4fv(solidProg.uProjection, false, proj);
+            gl.bindVertexArray(glRes.lineVao);
+
+            if (state.showEdges) {
+              gl.uniform3f(solidProg.uSolidColor, 0.082, 0.212, 0.325); // #153653 深海军蓝
+              gl.bindBuffer(gl.ARRAY_BUFFER, glRes.lineVBO);
+              gl.bufferData(gl.ARRAY_BUFFER, cubeData.edgeLines, gl.DYNAMIC_DRAW);
+              gl.drawArrays(gl.LINES, 0, cubeData.edgeLines.length / 3);
+            }
+
+            if (state.showAxes) {
+              const axes = [
+                { pts: [0, 0, 0, 1.65, 0, 0], col: [0.85, 0.2, 0.2] }, // +X 红
+                { pts: [0, 0, 0, 0, 1.65, 0], col: [0.06, 0.65, 0.45] }, // +Y 绿
+                { pts: [0, 0, 0, 0, 0, 1.65], col: [0.1, 0.45, 0.85] }, // +Z 蓝
+              ];
+              axes.forEach((ax) => {
+                gl.uniform3fv(solidProg.uSolidColor, ax.col);
+                gl.bindBuffer(gl.ARRAY_BUFFER, glRes.lineVBO);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ax.pts), gl.DYNAMIC_DRAW);
+                gl.drawArrays(gl.LINES, 0, 2);
+              });
+            }
+
+            gl.bindVertexArray(null);
+          }
+
+          // 绘制 2D 教学叠加标记
+          ovCtx.setTransform(1, 0, 0, 1, 0, 0);
+          ovCtx.clearRect(0, 0, W, H);
+          const project = (pt3) => {
+            const ndc = Mat4.transformPoint(vp, pt3);
+            return { x: (ndc[0] * 0.5 + 0.5) * W, y: (0.5 - ndc[1] * 0.5) * H };
+          };
+
+          // 坐标轴文字标注
+          if (state.showAxes) {
+            ovCtx.save();
+            ovCtx.font = `700 ${Math.round(14 * dpr)}px ui-monospace, monospace`;
+            const pX = project([1.75, 0, 0]);
+            const pY = project([0, 1.75, 0]);
+            const pZ = project([0, 0, 1.75]);
+            ovCtx.fillStyle = '#B91C1C';
+            ovCtx.fillText('+X', pX.x, pX.y);
+            ovCtx.fillStyle = '#047857';
+            ovCtx.fillText('+Y', pY.x, pY.y);
+            ovCtx.fillStyle = '#1D4ED8';
+            ovCtx.fillText('+Z', pZ.x, pZ.y);
+            ovCtx.restore();
+          }
+
+          // 面向相机的立方体面名与 UV 角点标注
+          if (state.showFaceLabels) {
+            ovCtx.save();
+            ovCtx.font = `700 ${Math.round(13 * dpr)}px sans-serif`;
+            cubeData.faces.forEach((f) => {
+              const center = [f.normal[0], f.normal[1], f.normal[2]];
+              const toCam = Vec3.normalize(Vec3.sub(eye, center));
+              // 仅对朝向观察者的面显示标注
+              if (Vec3.dot(f.normal, toCam) > 0.25) {
+                const sc = project(center);
+                ovCtx.fillStyle = 'rgba(255,255,255,0.85)';
+                const w = ovCtx.measureText(f.name).width;
+                ovCtx.fillRect(sc.x - w * 0.5 - 4 * dpr, sc.y - 10 * dpr, w + 8 * dpr, 18 * dpr);
+                ovCtx.fillStyle = '#153653';
+                ovCtx.textAlign = 'center';
+                ovCtx.fillText(f.name, sc.x, sc.y + 4 * dpr);
+
+                // 在最正对相机的面显示四个角的 UV 数值
+                if (Vec3.dot(f.normal, toCam) > 0.65) {
+                  const corners = [
+                    { pt: f.bl, txt: '(0,0)' },
+                    { pt: f.br, txt: '(1,0)' },
+                    { pt: f.tr, txt: '(1,1)' },
+                    { pt: f.tl, txt: '(0,1)' },
+                  ];
+                  ovCtx.font = `700 ${Math.round(11 * dpr)}px ui-monospace, monospace`;
+                  corners.forEach((c) => {
+                    // 略微向面中心收缩以避免重叠到边界外
+                    const insetPt = [
+                      c.pt[0] * 0.82 + center[0] * 0.18,
+                      c.pt[1] * 0.82 + center[1] * 0.18,
+                      c.pt[2] * 0.82 + center[2] * 0.18,
+                    ];
+                    const sp = project(insetPt);
+                    ovCtx.fillStyle = '#0D6978';
+                    ovCtx.fillText(c.txt, sp.x, sp.y);
+                  });
+                  ovCtx.font = `700 ${Math.round(13 * dpr)}px sans-serif`;
+                }
+              }
+            });
+            ovCtx.restore();
+          }
+
+          // 左上角纹理单元关联浮动角标
+          if (state.showUnitBadge) {
+            ovCtx.save();
+            const badgeTxt = `当前活动单元: TEXTURE${state.texUnit} | sampler uTex = ${state.texUnit}`;
+            ovCtx.font = `700 ${Math.round(13 * dpr)}px ui-monospace, monospace`;
+            const bw = ovCtx.measureText(badgeTxt).width + 16 * dpr;
+            ovCtx.fillStyle = 'rgba(230, 244, 247, 0.94)';
+            ovCtx.strokeStyle = '#11879B';
+            ovCtx.lineWidth = 1.5 * dpr;
+            ovCtx.fillRect(12 * dpr, 12 * dpr, bw, 26 * dpr);
+            ovCtx.strokeRect(12 * dpr, 12 * dpr, bw, 26 * dpr);
+            ovCtx.fillStyle = '#0D6978';
+            ovCtx.textAlign = 'left';
+            ovCtx.fillText(badgeTxt, 20 * dpr, 29 * dpr);
+            ovCtx.restore();
+          }
+        }
+
+        // =========================================================================
+        // 9. UI 状态与教学文档同步更新
+        // =========================================================================
+        const MODE_NAMES = {
+          solid: '纯色',
+          uv: 'UV调试',
+          texture: '纹理采样',
+          lit: '纹理＋漫反射光照',
+        };
+
+        function syncAllUI() {
+          const cfg = STEP_CONFIGS[state.step];
+
+          // 1. 顶部进度按钮状态
+          document.querySelectorAll('.step-btn').forEach((btn) => {
+            btn.classList.toggle('active', parseInt(btn.dataset.step, 10) === state.step);
+          });
+          document.getElementById('btn-prev').disabled = state.step <= 1;
+          document.getElementById('btn-next').disabled = state.step >= 5;
+
+          // 2. 下拉控件同步
+          document.getElementById('ctrl-render-mode').value = state.renderMode;
+          document.getElementById('ctrl-tex-unit').value = String(state.texUnit);
+          document.getElementById('ctrl-filter').value = state.filterMode;
+          document.getElementById('ctrl-zoom').value = state.camera.dist;
+          document.getElementById('disp-zoom').textContent = state.camera.dist.toFixed(1);
+
+          // 3. 自由预览提醒条
+          document.getElementById('free-preview-alert').style.display = state.isFreeOverride
+            ? 'inline-block'
+            : 'none';
+
+          // 4. 左侧标题与悬浮纹理卡片状态
+          document.getElementById('left-panel-title').textContent =
+            `WebGL2 视口：步骤 ${cfg.title} (${MODE_NAMES[state.renderMode]})`;
+
+          const texCard = document.getElementById('tex-preview-card');
+          const texStatus = document.getElementById('tex-upload-status');
+          texCard.classList.toggle('highlight-upload', state.step === 3);
+
+          if (state.textureUploaded) {
+            texStatus.className = 'status-tag ready';
+            texStatus.textContent = '✓ 纹理已上传至 GPU';
+          } else {
+            texStatus.className = 'status-tag pending';
+            texStatus.textContent = '尚未执行 texImage2D';
+          }
+
+          const fStr = state.filterMode === 'nearest' ? 'NEAREST' : 'LINEAR';
+          document.getElementById('tex-filter-label').textContent = `过滤: ${fStr} (无mipmap)`;
+          document.getElementById('tex-unit-label').textContent =
+            `单元: ${state.texUnit} | uTex = ${state.texUnit}`;
+
+          // 5. 光照参数区启用/禁用状态
+          const litBar = document.getElementById('lighting-bar');
+          const isLit = state.renderMode === 'lit';
+          litBar.classList.toggle('disabled', !isLit);
+          const a = state.lighting.ambient;
+          const d = Math.max(0, 1.0 - a);
+          document.getElementById('disp-ambient').textContent =
+            `a=${a.toFixed(2)}, d=${d.toFixed(2)}`;
+          document.getElementById('disp-light-az').textContent = `${state.lighting.lightAzimuth}°`;
+          document.getElementById('disp-light-el').textContent =
+            `${state.lighting.lightElevation}°`;
+
+          // 6. 右侧教学内容与关键语句
+          document.getElementById('right-step-heading').textContent = cfg.heading;
+          document.getElementById('right-program-tag').textContent =
+            `Program: ${SHADERS[state.renderMode].name}`;
+          document.getElementById('step-axiom').textContent = cfg.axiom;
+          document.getElementById('step-detail').textContent = cfg.detail;
+          document.getElementById('step-key-code').textContent = cfg.keyCode;
+
+          // 7. 资源关联图节点高亮
+          const nVbo = document.getElementById('node-vbo');
+          const nVao = document.getElementById('node-vao');
+          const nTex = document.getElementById('node-tex');
+          const nUnit = document.getElementById('node-unit');
+          const nSampler = document.getElementById('node-sampler');
+
+          const hasUv = state.step >= 2 || state.renderMode !== 'solid';
+          const hasNorm = state.step >= 5 || state.renderMode === 'lit';
+          const hasTexObj = state.textureUploaded;
+          const isSampling = state.renderMode === 'texture' || state.renderMode === 'lit';
+
+          nVbo.className = 'd-node active-node';
+          document.getElementById('node-vbo-desc').textContent = hasNorm
+            ? 'pos + uv + norm'
+            : hasUv
+              ? 'posVBO + uvVBO'
+              : 'posVBO (36顶点)';
+
+          nVao.className = 'd-node active-node';
+          document.getElementById('node-vao-desc').textContent = hasNorm
+            ? 'loc 0, 1, 2'
+            : hasUv
+              ? 'loc 0, 1'
+              : 'loc 0: aPosition';
+
+          nTex.className = hasTexObj ? 'd-node bound-node' : 'd-node';
+          document.getElementById('node-tex-desc').textContent = hasTexObj
+            ? `128×128 (${fStr})`
+            : '128×128 待上传';
+
+          nUnit.className = hasTexObj ? 'd-node bound-node' : 'd-node';
+          document.getElementById('node-unit-desc').textContent = hasTexObj
+            ? `TEXTURE${state.texUnit} ← tex`
+            : `TEXTURE${state.texUnit} 未绑定`;
+
+          nSampler.className = isSampling ? 'd-node bound-node' : 'd-node';
+          document.getElementById('node-sampler-desc').textContent = isSampling
+            ? `uTex = ${state.texUnit} (采样中)`
+            : 'uTex 未使用';
+
+          document.getElementById('diagram-link-summary').textContent = hasTexObj
+            ? `tex → 单元${state.texUnit}的TEXTURE_2D绑定 ← uTex值${state.texUnit}`
+            : `tex 尚未上传至单元${state.texUnit}`;
+
+          // 8. 底部状态条与折叠源码更新
+          document.getElementById('stat-step').textContent = cfg.title.split('：')[0];
+          document.getElementById('stat-mode').textContent = MODE_NAMES[state.renderMode];
+          document.getElementById('stat-filter').textContent = fStr;
+          document.getElementById('stat-unit').textContent = state.texUnit;
+          document.getElementById('stat-dist').textContent = state.camera.dist.toFixed(1);
+          document.getElementById('stat-lit').textContent = isLit
+            ? `开启 (a=${a.toFixed(2)}, d=${d.toFixed(2)})`
+            : '关闭';
+
+          document.getElementById('full-vs-code').textContent = SHADERS[state.renderMode].vs;
+          document.getElementById('full-fs-code').textContent = SHADERS[state.renderMode].fs;
+
+          renderScene();
+        }
+
+        // =========================================================================
+        // 10. 交互事件绑定
+        // =========================================================================
+        function goToStep(stepNum) {
+          state.step = Math.max(1, Math.min(5, stepNum));
+          state.renderMode = STEP_CONFIGS[state.step].defaultMode;
+          state.isFreeOverride = false;
+          syncAllUI();
+        }
+
+        document.querySelectorAll('.step-btn').forEach((btn) => {
+          btn.addEventListener('click', () => goToStep(parseInt(btn.dataset.step, 10)));
+        });
+        document
+          .getElementById('btn-prev')
+          .addEventListener('click', () => goToStep(state.step - 1));
+        document
+          .getElementById('btn-next')
+          .addEventListener('click', () => goToStep(state.step + 1));
+
+        // 自由切换显示模式
+        document.getElementById('ctrl-render-mode').addEventListener('change', (e) => {
+          state.renderMode = e.target.value;
+          state.isFreeOverride = state.renderMode !== STEP_CONFIGS[state.step].defaultMode;
+          syncAllUI();
+        });
+
+        // 纹理单元切换 (0 / 1)
+        document.getElementById('ctrl-tex-unit').addEventListener('change', (e) => {
+          state.texUnit = parseInt(e.target.value, 10);
+          syncAllUI();
+        });
+
+        // 过滤模式切换 (NEAREST / LINEAR)
+        document.getElementById('ctrl-filter').addEventListener('change', (e) => {
+          state.filterMode = e.target.value;
+          syncAllUI();
+        });
+
+        // 相机距离滑块
+        document.getElementById('ctrl-zoom').addEventListener('input', (e) => {
+          state.camera.dist = parseFloat(e.target.value);
+          syncAllUI();
+        });
+
+        // 辅助显示开关
+        document.getElementById('chk-edges').addEventListener('change', (e) => {
+          state.showEdges = e.target.checked;
+          renderScene();
+        });
+        document.getElementById('chk-axes').addEventListener('change', (e) => {
+          state.showAxes = e.target.checked;
+          renderScene();
+        });
+        document.getElementById('chk-face-labels').addEventListener('change', (e) => {
+          state.showFaceLabels = e.target.checked;
+          renderScene();
+        });
+        document.getElementById('chk-unit-badge').addEventListener('change', (e) => {
+          state.showUnitBadge = e.target.checked;
+          renderScene();
+        });
+        document.getElementById('chk-rotate').addEventListener('change', (e) => {
+          state.autoRotate = e.target.checked;
+        });
+
+        // 光照参数调节
+        document.getElementById('ctrl-ambient').addEventListener('input', (e) => {
+          state.lighting.ambient = parseFloat(e.target.value);
+          syncAllUI();
+        });
+        document.getElementById('ctrl-light-az').addEventListener('input', (e) => {
+          state.lighting.lightAzimuth = parseFloat(e.target.value);
+          syncAllUI();
+        });
+        document.getElementById('ctrl-light-el').addEventListener('input', (e) => {
+          state.lighting.lightElevation = parseFloat(e.target.value);
+          syncAllUI();
+        });
+
+        // 重置视角与重置全部
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+          state.camera = { yaw: 0.55, pitch: 0.38, dist: 3.8 };
+          syncAllUI();
+        });
+
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+          state.step = 1;
+          state.renderMode = 'solid';
+          state.isFreeOverride = false;
+          state.textureUploaded = false;
+          state.texUnit = 0;
+          state.filterMode = 'nearest';
+          state.showEdges = true;
+          state.showAxes = true;
+          state.showFaceLabels = true;
+          state.showUnitBadge = true;
+          state.autoRotate = false;
+          state.camera = { yaw: 0.55, pitch: 0.38, dist: 3.8 };
+          state.lighting = { ambient: 0.25, lightAzimuth: 35, lightElevation: 45 };
+
+          document.getElementById('chk-edges').checked = true;
+          document.getElementById('chk-axes').checked = true;
+          document.getElementById('chk-face-labels').checked = true;
+          document.getElementById('chk-unit-badge').checked = true;
+          document.getElementById('chk-rotate').checked = false;
+          document.getElementById('ctrl-ambient').value = 0.25;
+          document.getElementById('ctrl-light-az').value = 35;
+          document.getElementById('ctrl-light-el').value = 45;
+
+          syncAllUI();
+        });
+
+        // Pointer Events: 单指/鼠标拖拽旋转 + 双指捏合/滚轮缩放
+        const activePointers = new Map();
+        let prevPinchDist = null;
+
+        glCanvas.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          glCanvas.setPointerCapture(e.pointerId);
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (activePointers.size === 2) {
+            const pts = Array.from(activePointers.values());
+            prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          }
+        });
+
+        glCanvas.addEventListener('pointermove', (e) => {
+          if (!activePointers.has(e.pointerId)) return;
+          const prev = activePointers.get(e.pointerId);
+          const dx = e.clientX - prev.x;
+          const dy = e.clientY - prev.y;
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+          if (activePointers.size === 1) {
+            state.camera.yaw -= dx * 0.008;
+            state.camera.pitch = Math.max(-1.35, Math.min(1.35, state.camera.pitch + dy * 0.008));
+            renderScene();
+          } else if (activePointers.size === 2) {
+            const pts = Array.from(activePointers.values());
+            const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            if (prevPinchDist && curDist > 0) {
+              const delta = (prevPinchDist - curDist) * 0.012;
+              state.camera.dist = Math.max(2.4, Math.min(6.5, state.camera.dist + delta));
+              syncAllUI();
+            }
+            prevPinchDist = curDist;
+          }
+        });
+
+        const cleanupPointer = (e) => {
+          activePointers.delete(e.pointerId);
+          if (activePointers.size < 2) prevPinchDist = null;
+          try {
+            glCanvas.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+        };
+        glCanvas.addEventListener('pointerup', cleanupPointer);
+        glCanvas.addEventListener('pointercancel', cleanupPointer);
+
+        glCanvas.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            state.camera.dist = Math.max(2.4, Math.min(6.5, state.camera.dist + e.deltaY * 0.002));
+            syncAllUI();
+          },
+          { passive: false },
+        );
+
+        window.addEventListener('resize', () => renderScene());
+
+        // 动画帧循环（仅在开启自动旋转时更新相机偏航角，静止时零负载）
+        let lastTs = 0;
+        function animLoop(ts) {
+          if (state.autoRotate && lastTs) {
+            const dt = (ts - lastTs) * 0.001;
+            state.camera.yaw += dt * 0.55;
+            renderScene();
+          }
+          lastTs = ts;
+          requestAnimationFrame(animLoop);
+        }
+
+        // 初始化 WebGL2 与界面
+        initWebGL2();
+        syncAllUI();
+        requestAnimationFrame(animLoop);
+      })();
+    </script>
+  </body>
+</html>

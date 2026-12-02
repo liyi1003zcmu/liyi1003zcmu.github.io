@@ -1,0 +1,2927 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Lecture 7-1 · 为什么需要纹理映射？</title>
+    <link href="/vendor/reveal/reset.css" rel="stylesheet" />
+    <link href="/vendor/reveal/reveal.css" rel="stylesheet" />
+    <link href="/vendor/reveal/highlight/monokai.css" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f7f9fc;
+        --panel: #ffffff;
+        --panel2: #f2f6fb;
+        --text: #203044;
+        --muted: #5f7186;
+        --cyan: #157db8;
+        --blue: #2f64c8;
+        --amber: #9a5d00;
+        --green: #1e8a64;
+        --red: #c74b5a;
+        --line: rgba(30, 56, 96, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        background: var(--bg);
+      }
+
+      .reveal {
+        font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        color: var(--text);
+      }
+
+      .reveal .slides {
+        text-align: left;
+      }
+
+      .reveal h1,
+      .reveal h2,
+      .reveal h3 {
+        text-transform: none;
+        letter-spacing: -0.025em;
+        color: var(--text);
+        font-weight: 750;
+      }
+
+      .reveal h1 {
+        font-size: 2.2em;
+        line-height: 1.08;
+        margin: 0.12em 0 0.25em;
+      }
+
+      .reveal h2 {
+        font-size: 1.55em;
+        line-height: 1.15;
+        margin: 0.1em 0 0.4em;
+      }
+
+      .reveal h3 {
+        font-size: 1.08em;
+        color: var(--cyan);
+        margin: 0.2em 0 0.45em;
+      }
+
+      .reveal p,
+      .reveal li {
+        font-size: 0.78em;
+        line-height: 1.55;
+      }
+
+      .reveal ul {
+        margin: 0.25em 0 0.25em 1.05em;
+      }
+
+      .reveal li {
+        margin: 0.22em 0;
+      }
+
+      .reveal strong {
+        color: #14345e;
+      }
+
+      .reveal a {
+        color: var(--blue);
+        text-decoration: none;
+      }
+
+      .reveal pre {
+        width: 100%;
+        font-size: 0.78em;
+        border-radius: 16px;
+        box-shadow: none;
+        border: 1px solid var(--line);
+      }
+
+      .reveal code {
+        max-height: 520px;
+      }
+
+      .reveal section img {
+        border: 0;
+        box-shadow: none;
+        max-height: 560px;
+        object-fit: contain;
+      }
+
+      .reveal table {
+        font-size: 0.62em;
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+      }
+
+      .reveal th {
+        background: #dfeaf5;
+        color: var(--text);
+        padding: 0.55em 0.7em;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .reveal td {
+        padding: 0.55em 0.7em;
+        border-bottom: 1px solid var(--line);
+        color: var(--text);
+      }
+
+      .slide-no {
+        position: absolute;
+        right: 0;
+        top: -5px;
+        font-size: 0.28em;
+        color: #8a97aa;
+        letter-spacing: 0.12em;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45em;
+        font-size: 0.38em;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--cyan);
+        margin-bottom: 0.75em;
+      }
+
+      .eyebrow::before {
+        content: '';
+        width: 28px;
+        height: 3px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--cyan), var(--blue));
+      }
+
+      .lead {
+        font-size: 0.92em !important;
+        line-height: 1.45 !important;
+        color: var(--text);
+        max-width: 1350px;
+      }
+
+      .muted {
+        color: var(--muted) !important;
+      }
+
+      .reveal .accent {
+        color: var(--cyan);
+      }
+
+      .reveal .amber,
+      .reveal .warn {
+        color: var(--amber);
+      }
+
+      .reveal .green,
+      .reveal .check {
+        color: var(--green);
+      }
+
+      .reveal .red {
+        color: var(--red);
+      }
+
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px;
+        align-items: stretch;
+      }
+
+      .grid4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .card {
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 26px 28px;
+        box-shadow: 0 12px 28px rgba(31, 56, 88, 0.08);
+      }
+
+      .card h3 {
+        margin-top: 0;
+      }
+
+      .kpi {
+        font-size: 1.5em;
+        font-weight: 800;
+        color: #14345e;
+        line-height: 1;
+      }
+
+      .kicker {
+        font-size: 0.42em;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.13em;
+        font-weight: 700;
+      }
+
+      .pill {
+        display: inline-block;
+        padding: 0.28em 0.65em;
+        border-radius: 999px;
+        background: rgba(21, 125, 184, 0.08);
+        border: 1px solid rgba(21, 125, 184, 0.2);
+        font-size: 0.42em;
+        color: var(--cyan);
+        font-weight: 700;
+      }
+
+      .activity {
+        margin-top: 28px;
+        background: linear-gradient(135deg, rgba(21, 125, 184, 0.08), rgba(47, 100, 200, 0.04));
+        border: 1px solid rgba(21, 125, 184, 0.22);
+        border-left: 7px solid var(--cyan);
+        border-radius: 18px;
+        padding: 20px 24px;
+      }
+
+      .activity.ai {
+        background: linear-gradient(135deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.03));
+        border-color: rgba(30, 138, 100, 0.22);
+        border-left-color: var(--green);
+      }
+
+      .activity .tag {
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--cyan);
+      }
+
+      .activity.ai .tag {
+        color: var(--green);
+      }
+
+      .activity p {
+        margin: 0.25em 0 0;
+        font-size: 0.58em;
+      }
+
+      .timer {
+        float: right;
+        font-size: 0.88em;
+        color: var(--amber);
+        font-weight: 800;
+      }
+
+      .flow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 22px 0;
+      }
+
+      .vertical-flow {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        margin: 18px 0 10px;
+      }
+
+      .vertical-flow .node {
+        width: 100%;
+        max-width: 320px;
+        min-width: unset;
+        padding: 12px 18px;
+        text-align: center;
+      }
+
+      .vertical-flow .arrow {
+        font-size: 1.1em;
+        line-height: 1;
+        color: var(--cyan);
+        font-weight: 800;
+      }
+
+      .node {
+        min-width: 180px;
+        padding: 18px 20px;
+        border-radius: 18px;
+        background: #ffffff;
+        border: 1px solid rgba(30, 56, 96, 0.14);
+        text-align: center;
+        font-size: 0.58em;
+        font-weight: 700;
+        color: var(--text);
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.06);
+      }
+
+      .node.primary {
+        background: linear-gradient(180deg, #edf7fc, #e8f0ff);
+        border-color: rgba(21, 125, 184, 0.28);
+      }
+
+      .node.ai {
+        background: linear-gradient(180deg, #eefaf5, #eef8fb);
+        border-color: rgba(30, 138, 100, 0.24);
+      }
+
+      .arrow {
+        font-size: 0.85em;
+        color: var(--cyan);
+        font-weight: 800;
+      }
+
+      /* sec-5-1 各卡片与内部元素精密对齐 */
+      .course-map.ch2-core-map {
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+        gap: 14px;
+        width: 100%;
+        margin: 36px auto 20px;
+      }
+
+      .course-map.ch2-core-map .course-block {
+        flex: 1 1 0;
+        min-height: 230px;
+        padding: 24px 20px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        text-align: left;
+      }
+
+      .course-map.ch2-core-map .course-block span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: auto;
+        min-width: 48px;
+        align-self: flex-start;
+        padding: 4px 14px;
+        height: 34px;
+        border-radius: 10px;
+        background: #eaf5ff;
+        color: var(--cyan);
+        font-size: 0.44em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        margin-bottom: 16px;
+        white-space: nowrap;
+        box-sizing: border-box;
+      }
+
+      .course-map.ch2-core-map .course-block strong {
+        display: block;
+        font-size: 0.78em;
+        line-height: 1.28;
+        color: #14345e;
+        margin-bottom: 10px;
+        min-height: 2.6em;
+      }
+
+      .course-map.ch2-core-map .course-block small {
+        display: block;
+        font-size: 0.48em;
+        line-height: 1.45;
+        color: var(--muted);
+        margin-top: auto;
+      }
+
+      .course-map.ch2-core-map .course-arrow {
+        flex: 0 0 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--cyan);
+        font-size: 1.2em;
+        font-weight: 900;
+      }
+
+      .media-shell {
+        height: 470px;
+        border-radius: 22px;
+        overflow: hidden;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+      }
+
+      .media-shell img,
+      .media-shell video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #ffffff;
+      }
+
+      .media-shell.cover img,
+      .media-shell.cover video {
+        object-fit: cover;
+      }
+
+      .dual-image-shell {
+        padding: 16px;
+      }
+
+      .dual-image-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        width: 100%;
+        height: 100%;
+        align-items: center;
+      }
+
+      .dual-image-grid img {
+        width: 100%;
+        height: 100%;
+        max-height: 430px;
+        object-fit: contain;
+        border-radius: 12px;
+        background: #ffffff;
+      }
+
+      .media-placeholder {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 42px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        color: var(--muted);
+      }
+
+      .media-placeholder .icon {
+        font-size: 2em;
+        margin-bottom: 0.2em;
+      }
+
+      .media-placeholder strong {
+        font-size: 0.58em;
+        color: #14345e;
+      }
+
+      .media-placeholder small {
+        display: block;
+        max-width: 800px;
+        margin-top: 0.8em;
+        font-size: 0.33em;
+        line-height: 1.5;
+        color: #7a8899;
+      }
+
+      .quote {
+        font-size: 1.05em !important;
+        line-height: 1.48 !important;
+        padding: 24px 30px;
+        border-left: 6px solid var(--cyan);
+        background: rgba(21, 125, 184, 0.06);
+        border-radius: 0 16px 16px 0;
+      }
+
+      .title-slide {
+        height: 760px;
+        display: flex !important;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .title-slide::after {
+        content: '';
+        position: absolute;
+        inset: -80px -160px;
+        background:
+          radial-gradient(circle at 80% 30%, rgba(21, 125, 184, 0.08), transparent 33%),
+          radial-gradient(circle at 15% 80%, rgba(47, 100, 200, 0.06), transparent 28%);
+        z-index: -1;
+      }
+
+      .title-mark {
+        font-size: 0.38em;
+        color: var(--muted);
+        margin-top: 1.2em;
+      }
+
+      .question {
+        font-size: 1.32em !important;
+        line-height: 1.32 !important;
+        font-weight: 780;
+        max-width: 1250px;
+      }
+
+      .big {
+        font-size: 1.22em !important;
+      }
+
+      .micro {
+        font-size: 0.38em !important;
+        color: var(--muted);
+      }
+
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .vs {
+        text-align: center;
+        font-size: 1.1em;
+        font-weight: 900;
+        color: var(--amber);
+      }
+
+      .check {
+        color: var(--green);
+      }
+
+      .warn {
+        color: var(--amber);
+      }
+
+      .footer-src {
+        position: absolute;
+        bottom: -22px;
+        left: 0;
+        font-size: 0.22em !important;
+        color: #8d98a8 !important;
+        max-width: 1450px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .timeline {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 12px 20px;
+        align-items: center;
+      }
+
+      .time {
+        font-size: 0.52em;
+        font-weight: 800;
+        color: var(--amber);
+        text-align: right;
+      }
+
+      .event {
+        padding: 15px 20px;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        font-size: 0.55em;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+      }
+
+      .dotline {
+        position: absolute;
+        left: 151px;
+        top: 172px;
+        bottom: 95px;
+        border-left: 2px dashed rgba(154, 93, 0, 0.18);
+        z-index: -1;
+      }
+
+      .badge-new {
+        display: inline-block;
+        background: rgba(30, 138, 100, 0.08);
+        border: 1px solid rgba(30, 138, 100, 0.22);
+        color: var(--green);
+        font-size: 0.3em;
+        font-weight: 800;
+        padding: 0.35em 0.55em;
+        border-radius: 7px;
+        vertical-align: middle;
+        letter-spacing: 0.06em;
+      }
+
+      /* 医工交叉融合内容专用样式：保留内容标识，与新版课堂字体样式协同 */
+      .med-tag {
+        display: inline-block;
+        padding: 0.32em 0.72em;
+        border-radius: 999px;
+        background: rgba(30, 138, 100, 0.08);
+        border: 1px solid rgba(30, 138, 100, 0.24);
+        color: var(--green);
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        margin-bottom: 0.7em;
+      }
+
+      .med-strip {
+        margin-top: 22px;
+        padding: 16px 20px;
+        border-radius: 16px;
+        background: linear-gradient(90deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.04));
+        border: 1px solid rgba(30, 138, 100, 0.2);
+        font-size: 0.56em;
+        line-height: 1.5;
+      }
+
+      .med-strip strong {
+        color: var(--green);
+      }
+
+      /* Chapter 3 compatibility styles: keep the Chapter 2 visual language while supporting generated layouts */
+      .reveal .slides section {
+        padding: 0 6px;
+      }
+
+      #titlepage {
+        height: 760px;
+        display: flex !important;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      #titlepage::after {
+        content: '';
+        position: absolute;
+        inset: -80px -160px;
+        background:
+          radial-gradient(circle at 80% 30%, rgba(21, 125, 184, 0.08), transparent 33%),
+          radial-gradient(circle at 15% 80%, rgba(47, 100, 200, 0.06), transparent 28%);
+        z-index: -1;
+      }
+
+      .subtitle {
+        font-size: 0.92em !important;
+        line-height: 1.45 !important;
+        color: var(--text);
+        max-width: 1350px;
+      }
+
+      .state-diagram,
+      .pipeline,
+      .stack {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 22px 0;
+      }
+
+      .state-diagram {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        gap: 14px;
+        align-items: stretch;
+      }
+
+      .state-diagram .node {
+        min-height: 105px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+
+      .two-col,
+      .wide-left,
+      .wide-right {
+        display: grid;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .two-col {
+        grid-template-columns: 1.05fr 0.95fr;
+      }
+
+      .wide-left {
+        grid-template-columns: 1.18fr 0.82fr;
+      }
+
+      .wide-right {
+        grid-template-columns: 0.82fr 1.18fr;
+      }
+
+      .small {
+        font-size: 0.48em !important;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+
+      .mathbox {
+        margin: 14px 0;
+        padding: 18px 22px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.78em;
+        font-weight: 800;
+        color: #14345e;
+        text-align: center;
+      }
+
+      .exit-ticket {
+        margin-top: 28px;
+        background: linear-gradient(135deg, rgba(154, 93, 0, 0.08), rgba(21, 125, 184, 0.03));
+        border: 1px solid rgba(154, 93, 0, 0.22);
+        border-left: 7px solid var(--amber);
+        border-radius: 18px;
+        padding: 20px 24px;
+      }
+
+      .exit-ticket h3,
+      .activity h3,
+      .card h3 {
+        margin-top: 0;
+      }
+
+      .activity ol,
+      .activity ul,
+      .card ol,
+      .card ul {
+        margin-top: 0.35em;
+      }
+
+      .activity h3::before {
+        content: 'ACTIVITY';
+        display: block;
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--cyan);
+        margin-bottom: 0.35em;
+      }
+
+      .demo-link,
+      .demo-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 56px;
+        padding: 0 34px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, var(--cyan), var(--blue));
+        color: #fff !important;
+        font-size: 0.64em;
+        font-weight: 800;
+        text-decoration: none;
+        box-shadow: 0 10px 24px rgba(21, 125, 184, 0.18);
+      }
+
+      .demo-link:hover,
+      .demo-btn:hover {
+        filter: brightness(0.96);
+      }
+
+      .media-placeholder {
+        width: 100%;
+        min-height: 260px;
+        border-radius: 22px;
+        border: 1px dashed rgba(21, 125, 184, 0.35);
+        padding: 36px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        color: var(--muted);
+      }
+
+      .media-placeholder b,
+      .media-placeholder strong {
+        color: #14345e;
+      }
+
+      .media-placeholder span,
+      .media-placeholder small {
+        font-size: 0.44em;
+        line-height: 1.55;
+        color: #7a8899;
+      }
+
+      .prompt-note {
+        display: block;
+        margin-top: 0.8em;
+        padding: 14px 16px;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: #fff;
+        font-size: 0.36em;
+        line-height: 1.55;
+        color: #5f7186;
+      }
+
+      .reveal pre code {
+        padding: 16px 18px;
+        border-radius: 16px;
+        line-height: 1.22;
+      }
+
+      .reveal .node code,
+      .reveal p code,
+      .reveal li code {
+        color: #14345e;
+        background: rgba(21, 125, 184, 0.08);
+        padding: 0.06em 0.25em;
+        border-radius: 6px;
+        font-size: 0.88em;
+      }
+
+      .kicker {
+        margin-bottom: 0.45em;
+      }
+
+      .quiz-card {
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 18px 20px;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.56em;
+        line-height: 1.45;
+      }
+
+      .quiz-card strong {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        margin-right: 10px;
+        border-radius: 10px;
+        background: rgba(21, 125, 184, 0.08);
+        color: var(--cyan);
+        font-size: 0.78em;
+      }
+
+      .quiz-answer {
+        margin-top: 18px;
+        padding: 16px 20px;
+        border-radius: 16px;
+        border-left: 6px solid var(--green);
+        background: rgba(30, 138, 100, 0.08);
+        font-size: 0.58em;
+        line-height: 1.55;
+      }
+
+      @media (max-width: 900px) {
+        .two-col,
+        .wide-left,
+        .wide-right,
+        .compare,
+        .state-diagram {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Chapter 4 refactor: resource placeholders and geometry-specific layouts */
+      .reveal h4 {
+        font-size: 0.82em;
+        line-height: 1.24;
+        color: var(--blue);
+        margin: 0.15em 0 0.45em;
+        font-weight: 780;
+      }
+
+      .lead {
+        max-width: 1350px !important;
+      }
+
+      .sublead {
+        font-size: 0.72em !important;
+        line-height: 1.45 !important;
+        color: var(--muted);
+        max-width: 1350px;
+      }
+
+      .title-flow {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-top: 30px;
+      }
+
+      .title-flow .chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5em 0.78em;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.06);
+        color: #14345e;
+        font-size: 0.5em;
+        font-weight: 800;
+      }
+
+      .media-shell.tight {
+        height: 360px;
+      }
+
+      .media-shell.tall {
+        height: 520px;
+      }
+
+      .media-shell .media-placeholder {
+        width: 100%;
+        height: 100%;
+        min-height: unset;
+        border-radius: 22px;
+        border: 1px dashed rgba(21, 125, 184, 0.35);
+        padding: 38px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 10px;
+        color: var(--muted);
+      }
+
+      .asset-id {
+        color: var(--cyan);
+        font-size: 0.42em;
+        font-weight: 900;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .asset-title {
+        color: #14345e;
+        font-size: 0.74em;
+        font-weight: 850;
+        line-height: 1.28;
+      }
+
+      .asset-note {
+        max-width: 920px;
+        color: #7a8899;
+        font-size: 0.46em;
+        line-height: 1.5;
+      }
+
+      .demo-shell {
+        border-radius: 22px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+        padding: 16px;
+      }
+
+      .demo-placeholder {
+        min-height: 440px;
+        border-radius: 20px;
+        border: 1px dashed rgba(30, 138, 100, 0.24);
+        background:
+          radial-gradient(circle at 50% 10%, rgba(30, 138, 100, 0.08), transparent 45%), #eefaf5;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 18px;
+        padding: 22px;
+      }
+
+      .demo-visual,
+      .demo-panel {
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+      }
+
+      .demo-visual {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px;
+      }
+
+      .demo-panel {
+        padding: 22px 24px;
+      }
+
+      .demo-panel h4 {
+        color: var(--green);
+      }
+
+      .formula {
+        margin: 14px 0;
+        padding: 18px 22px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.82em !important;
+        font-weight: 850;
+        color: #14345e;
+        text-align: center;
+        line-height: 1.42 !important;
+      }
+
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .question .q {
+        display: block;
+        color: var(--amber);
+        font-size: 0.68em;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 0.35em;
+      }
+
+      .question {
+        margin-top: 24px;
+        padding: 22px 26px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, rgba(154, 93, 0, 0.08), rgba(21, 125, 184, 0.03));
+        border: 1px solid rgba(154, 93, 0, 0.22);
+        border-left: 7px solid var(--amber);
+      }
+
+      .activity.card {
+        box-shadow: none;
+      }
+
+      .activity.ai.card {
+        background: linear-gradient(135deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.03));
+      }
+
+      .tag-red {
+        color: var(--red) !important;
+      }
+
+      .tag-green {
+        color: var(--green) !important;
+      }
+
+      .tag-amber {
+        color: var(--amber) !important;
+      }
+
+      .tag-blue {
+        color: var(--blue) !important;
+      }
+
+      .right {
+        text-align: right !important;
+      }
+
+      .center {
+        text-align: center !important;
+      }
+
+      .two-col-lean {
+        display: grid;
+        grid-template-columns: 0.9fr 1.1fr;
+        gap: 26px;
+        align-items: center;
+      }
+
+      @media (max-width: 900px) {
+        .summary-grid,
+        .two-col-lean,
+        .demo-placeholder {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Chapter 5 additions: all new pages retain the Chapter 4 design tokens. */
+      .reveal .slides section {
+        box-sizing: border-box;
+      }
+
+      .reveal .slides section:not(.stack) {
+        text-align: left;
+      }
+
+      .reveal .slides section > .eyebrow,
+      .reveal .slides section > h2 {
+        flex-shrink: 0;
+      }
+
+      .reveal .slides section h2 {
+        font-size: 1.43em;
+        line-height: 1.19;
+        margin: 0.06em 0 0.34em;
+      }
+
+      .reveal .slides .lead {
+        max-width: 1350px !important;
+      }
+
+      .reveal .slides .sublead {
+        font-size: 0.67em !important;
+        line-height: 1.4 !important;
+      }
+
+      .reveal .slides .card {
+        padding: 22px 25px;
+      }
+
+      .reveal .slides .card p,
+      .reveal .slides .card li {
+        font-size: 0.61em;
+        line-height: 1.45;
+        margin: 0.12em 0;
+      }
+
+      .reveal .slides .card .mini {
+        font-size: 0.51em;
+        color: var(--muted);
+      }
+
+      .reveal .slides .card h3 {
+        font-size: 0.82em;
+        margin: 0 0 0.3em;
+      }
+
+      .reveal .slides .flow {
+        margin: 15px 0 8px;
+        gap: 9px;
+      }
+
+      .reveal .slides .flow .node {
+        font-size: 0.55em;
+        padding: 15px 18px;
+        min-width: 150px;
+      }
+
+      .reveal .slides .flow .arrow {
+        font-size: 0.75em;
+      }
+
+      .reveal .slides .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+        align-items: stretch;
+      }
+
+      .reveal .slides .three-col {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .reveal .slides .compact-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .reveal .slides .stack-flow {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .reveal .slides .stage {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        padding: 13px 20px;
+        text-align: center;
+        font-size: 0.57em;
+      }
+
+      .reveal .slides .stage strong {
+        display: block;
+        color: var(--cyan);
+      }
+
+      .reveal .slides .formula {
+        background: #eef5fb;
+        border-left: 6px solid var(--blue);
+        border-radius: 15px;
+        padding: 19px 26px;
+        font-size: 0.93em;
+        text-align: center;
+        letter-spacing: 0.02em;
+        margin: 12px 0;
+      }
+
+      .reveal .slides .formula small {
+        display: block;
+        font-size: 0.54em;
+        margin-top: 6px;
+        color: var(--muted);
+        letter-spacing: 0;
+      }
+
+      .reveal .slides .note-strip {
+        background: #f0f6fc;
+        border: 1px solid rgba(21, 125, 184, 0.2);
+        border-radius: 16px;
+        padding: 14px 20px;
+        font-size: 0.59em;
+        line-height: 1.5;
+        margin-top: 15px;
+      }
+
+      .reveal .slides .note-strip.warn {
+        background: #fff8ee;
+        border-color: rgba(154, 93, 0, 0.25);
+      }
+
+      .reveal .slides .note-strip.ok {
+        background: #eef9f4;
+        border-color: rgba(30, 138, 100, 0.23);
+      }
+
+      .reveal .slides .item-list {
+        display: grid;
+        gap: 12px;
+        margin: 12px 0;
+      }
+
+      .reveal .slides .item {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        background: white;
+        border: 1px solid var(--line);
+        padding: 13px 19px;
+        border-radius: 15px;
+        font-size: 0.62em;
+      }
+
+      .reveal .slides .item .number {
+        background: #e9f3fb;
+        color: #176ea7;
+        font-weight: 800;
+        border-radius: 12px;
+        display: inline-flex;
+        width: 44px;
+        height: 44px;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .reveal .slides .item b {
+        color: var(--cyan);
+      }
+
+      .reveal .slides .item span.desc {
+        font-size: 0.85em;
+        color: var(--muted);
+      }
+
+      .reveal .slides .media-placeholder {
+        width: 100%;
+        min-height: 290px;
+        background: repeating-linear-gradient(
+          135deg,
+          #f2f6fb,
+          #f2f6fb 14px,
+          #edf3f9 14px,
+          #edf3f9 28px
+        );
+        border: 2px dashed rgba(21, 125, 184, 0.4);
+        border-radius: 22px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 11px;
+        padding: 26px 30px;
+        margin: 14px auto;
+      }
+
+      .reveal .slides .media-placeholder.compact {
+        min-height: 230px;
+      }
+
+      .reveal .slides .media-placeholder .media-id {
+        background: #dfeef9;
+        border: 1px solid #bedbed;
+        border-radius: 999px;
+        color: #165d8c;
+        font-size: 0.43em;
+        padding: 7px 18px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+      }
+
+      .reveal .slides .media-placeholder .media-title {
+        font-size: 0.89em;
+        font-weight: 780;
+        color: #173b63;
+      }
+
+      .reveal .slides .media-placeholder .media-description {
+        max-width: 1100px;
+        font-size: 0.56em;
+        color: #5e7287;
+        line-height: 1.45;
+      }
+
+      .reveal .slides .media-placeholder.demo {
+        background: linear-gradient(135deg, #eff8fc, #ecf3fc);
+        border-color: #2f89b9;
+      }
+
+      .reveal .slides .media-placeholder.demo .media-id {
+        background: #d5eefa;
+      }
+
+      .reveal .slides .media-placeholder .link-hint {
+        color: #1975ae;
+        font-size: 0.48em;
+        font-weight: 700;
+      }
+
+      .reveal .slides pre {
+        box-shadow: none;
+        margin: 15px auto;
+        width: 100%;
+        background: #172d46;
+        color: #f5f8ff;
+        border-radius: 18px;
+        padding: 20px 24px;
+        border: 1px solid #35506b;
+        font-size: 0.55em;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+
+      .reveal .slides pre code {
+        background: transparent;
+        color: inherit;
+        font-size: 1em;
+        line-height: 1.5;
+        max-height: none;
+        padding: 0;
+      }
+
+      .reveal .slides table {
+        font-size: 0.56em;
+      }
+
+      .reveal .slides th,
+      .reveal .slides td {
+        padding: 0.5em 0.6em;
+      }
+
+      .reveal .slides .question-card {
+        border: 2px solid rgba(47, 100, 200, 0.23);
+        border-left: 8px solid var(--blue);
+        background: #f6f9ff;
+        padding: 20px 24px;
+        border-radius: 18px;
+        font-size: 0.72em;
+        line-height: 1.48;
+      }
+
+      .reveal .slides .question-card .answers {
+        display: grid;
+        gap: 8px;
+        margin-top: 14px;
+        font-size: 0.83em;
+      }
+
+      .reveal .slides .question-card .answers span {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 9px 13px;
+      }
+
+      .reveal .slides .tiny {
+        font-size: 0.51em !important;
+        color: var(--muted);
+        line-height: 1.4 !important;
+      }
+
+      .reveal .slides .summary-list {
+        display: grid;
+        gap: 14px;
+        margin-top: 12px;
+      }
+
+      .reveal .slides .summary-list .item {
+        padding: 14px 19px;
+      }
+
+      .reveal .slides .title-slide .eyebrow {
+        font-size: 0.45em;
+      }
+
+      .reveal .slides .title-slide h1 {
+        font-size: 2.05em;
+      }
+
+      .reveal .slides .title-slide .lead {
+        font-size: 0.87em !important;
+      }
+
+      .reveal .slides .title-flow .chip {
+        font-size: 0.5em;
+      }
+
+      .reveal .slides .activity {
+        padding: 16px 22px;
+        margin-top: 16px;
+      }
+
+      .reveal .slides .activity p {
+        font-size: 0.62em;
+      }
+
+      .reveal .slides .slide-no {
+        right: 6px;
+        top: 0;
+      }
+
+      .reveal .slides section.present > .eyebrow:not(.fragment),
+      .reveal .slides section.active-slide > .eyebrow:not(.fragment) {
+        animation: chapter5Fade 0.3s both;
+      }
+
+      .reveal .slides section.present > h2:not(.fragment),
+      .reveal .slides section.active-slide > h2:not(.fragment) {
+        animation: chapter5Fade 0.45s 0.08s both;
+      }
+
+      @keyframes chapter5Fade {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      .reveal .slides .flow-marker {
+        display: inline-block;
+        font-weight: 800;
+        font-size: 0.8em;
+        color: var(--cyan);
+        padding: 0 8px;
+      }
+
+      .reveal .slides .two-col .media-placeholder {
+        min-height: 240px;
+      }
+
+      .reveal .slides .grid3 .card {
+        padding: 18px 20px;
+      }
+
+      /* Chapter 7 - student-facing real placeholders and portability improvements */
+      .reveal .slides section {
+        box-sizing: border-box;
+      }
+
+      .reveal .slides section h2 {
+        max-width: 1330px;
+      }
+
+      .reveal .slides .asset-shell {
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.055);
+        padding: 0 !important;
+      }
+
+      .reveal .asset-holder {
+        width: 100%;
+        height: 100%;
+        padding: 20px 32px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        background: #f2f6fb;
+        color: #587085;
+        gap: 6px;
+      }
+
+      .reveal .asset-pictogram {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05em;
+        line-height: 1;
+        color: #157db8;
+        opacity: 0.48;
+        margin: 2px 0 8px;
+      }
+
+      .reveal .asset-tag {
+        display: inline-block;
+        border: 1px solid rgba(21, 125, 184, 0.28);
+        background: #eaf4fc;
+        color: #157db8;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.38em;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+
+      .reveal .asset-holder strong {
+        font-size: 0.79em;
+        color: #173856;
+        font-weight: 760;
+        margin: 7px 0 3px;
+      }
+
+      .reveal .asset-holder small {
+        font-size: 0.39em;
+        max-width: 1000px;
+        line-height: 1.42;
+        color: #61758a;
+        margin: 0;
+      }
+
+      .reveal .asset-holder .ph-desc {
+        font-size: 0.49em;
+        color: #415c74;
+        margin: 3px 0 6px;
+      }
+
+      .reveal .asset-holder .ph-legacy {
+        font-size: 0.34em;
+        color: #7b8fa4;
+        max-width: 1160px;
+      }
+
+      .reveal .asset-holder .ph-target {
+        font-size: 0.32em;
+        color: #7b8fa4;
+      }
+
+      .reveal .asset-shell img.media-loaded,
+      .reveal .asset-shell iframe.demo-loaded {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: white;
+        object-fit: contain;
+      }
+
+      .reveal .slides .item-list .item {
+        font-size: 0.66em;
+      }
+
+      .reveal .slides .lesson-list li {
+        margin: 0.25em 0;
+      }
+
+      .reveal .slides .card p {
+        line-height: 1.46;
+      }
+
+      .reveal .slides .mathbox {
+        font-size: 0.78em;
+      }
+
+      .reveal .slides pre {
+        width: 100%;
+        font-size: 0.58em !important;
+        line-height: 1.27 !important;
+        max-height: 620px;
+        overflow: auto;
+      }
+
+      .reveal .slides pre code {
+        font-size: 1em !important;
+        line-height: 1.32;
+        max-height: 610px;
+        overflow: auto;
+      }
+
+      .reveal .slides .two-col .media-shell {
+        margin: 0;
+      }
+
+      .reveal .slides section .two-col .card {
+        padding: 16px 21px;
+      }
+
+      .reveal .slides .asset-shell {
+        max-width: 100%;
+      }
+
+      .reveal .slides .asset-shell .ph-desc {
+        word-break: break-word;
+      }
+
+      .reveal .slides .question-card {
+        margin-top: 15px;
+      }
+
+      .reveal .slides table {
+        max-width: 100%;
+      }
+
+      .reveal .slides .node {
+        min-width: 160px;
+      }
+
+      .reveal .slides .three-col {
+        gap: 18px;
+      }
+
+      .reveal .slides .card {
+        padding: 22px 23px;
+      }
+
+      .reveal .slides .slide-no {
+        right: 8px;
+        top: 6px;
+      }
+
+      /* Avoid logo overlap with title when user adds existing chapter logo. */
+      .reveal .slides section h1,
+      .reveal .slides section h2 {
+        padding-right: 94px;
+      }
+
+      /* Offline Reveal-style presentation fallback (when dist/reveal.js is not present) */
+      body.fallback {
+        margin: 0;
+        overflow: hidden;
+        background: #f7f9fc;
+      }
+
+      body.fallback .reveal {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        width: 100vw;
+        height: 100vh;
+        font-size: 44px !important;
+      }
+
+      body.fallback .reveal .slides {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1600px;
+        height: 900px;
+        transform: translate(-50%, -50%) scale(var(--fallback-scale, 0.7));
+        transform-origin: center center;
+        text-align: left;
+        overflow: hidden;
+        margin: 0;
+      }
+
+      body.fallback .reveal .slides > section {
+        display: none;
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        width: 1600px;
+        height: 900px;
+        box-sizing: border-box;
+        padding: 62px 80px 55px;
+        margin: 0;
+        background: #f7f9fc;
+      }
+
+      body.fallback .reveal .slides > section.is-visible,
+      body.fallback .reveal .slides > section.is-parent-active {
+        display: block;
+      }
+
+      body.fallback .reveal .slides > section.is-parent-active {
+        padding: 0;
+      }
+
+      body.fallback .reveal .slides > section.is-parent-active > section {
+        display: none;
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        width: 1600px;
+        height: 900px;
+        box-sizing: border-box;
+        padding: 62px 80px 55px;
+        margin: 0;
+        background: #f7f9fc;
+      }
+
+      body.fallback .reveal .slides > section.is-parent-active > section.is-visible {
+        display: block;
+      }
+
+      body.fallback .reveal .slides .fragment:not(.visible) {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        transform: translateY(14px);
+      }
+
+      body.fallback .reveal .slides .fragment.visible {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+      }
+
+      body.fallback .reveal .slides .notes {
+        display: none !important;
+      }
+
+      body.fallback .reveal .slides .title-slide {
+        padding-top: 85px;
+      }
+
+      body.fallback .reveal .slides pre code {
+        white-space: pre;
+      }
+
+      .fallback-hud {
+        display: none;
+        position: fixed;
+        right: 17px;
+        bottom: 13px;
+        padding: 8px 14px;
+        z-index: 999;
+        color: #476784;
+        background: rgba(255, 255, 255, 0.88);
+        border: 1px solid #d9e6ef;
+        border-radius: 12px;
+        font:
+          600 13px/1.4 system-ui,
+          sans-serif;
+        box-shadow: 0 3px 12px #d9e6ef;
+      }
+
+      body.fallback .fallback-hud {
+        display: block;
+      }
+
+      .fallback-hud button {
+        border: 0;
+        background: transparent;
+        color: #157db8;
+        cursor: pointer;
+        font: inherit;
+        padding: 0 8px;
+      }
+
+      body.fallback.fallback-print {
+        height: auto;
+        overflow: visible;
+      }
+
+      @media print {
+        body.fallback.fallback-print .reveal,
+        body.fallback.fallback-print .reveal .slides {
+          position: static !important;
+          display: block !important;
+          transform: none !important;
+          width: 1600px !important;
+          height: auto !important;
+          overflow: visible !important;
+        }
+
+        body.fallback.fallback-print .reveal .slides > section {
+          position: static !important;
+          display: block !important;
+          width: 1600px;
+          height: auto !important;
+          padding: 0 !important;
+          overflow: visible !important;
+        }
+
+        body.fallback.fallback-print .reveal .slides > section:not(:has(section)),
+        body.fallback.fallback-print .reveal .slides > section > section {
+          position: relative !important;
+          inset: auto !important;
+          display: block !important;
+          box-sizing: border-box !important;
+          width: 1600px !important;
+          height: 900px !important;
+          padding: 62px 80px 50px !important;
+          page-break-after: always !important;
+          break-after: page !important;
+          overflow: hidden !important;
+          background: #f7f9fc !important;
+        }
+
+        body.fallback.fallback-print .reveal .slides .fragment {
+          opacity: 1 !important;
+          visibility: visible !important;
+          transform: none !important;
+        }
+
+        body.fallback.fallback-print .fallback-hud {
+          display: none !important;
+        }
+
+        @page {
+          size: 16in 9in;
+          margin: 0;
+        }
+      }
+    </style>
+    <link href="../shared/classroom-large.css?v=20261202" rel="stylesheet" />
+    <style>
+      /* 全局标题与文字层级优化：与 Lecture_6_1_2026.html 保持一致，消除标题过大与视口压迫感 */
+      .reveal h1 {
+        font-size: 1.65em !important;
+        line-height: 1.15 !important;
+        margin: 0.12em 0 0.28em !important;
+        letter-spacing: -0.02em !important;
+      }
+
+      .reveal h2 {
+        font-size: 1.18em !important;
+        line-height: 1.22 !important;
+        margin: 0.06em 0 0.3em !important;
+        letter-spacing: -0.02em !important;
+        color: #14345e !important;
+      }
+
+      .reveal h3 {
+        font-size: 0.85em !important;
+        line-height: 1.25 !important;
+        margin: 0.12em 0 0.32em !important;
+      }
+
+      .reveal h4 {
+        font-size: 0.7em !important;
+        line-height: 1.28 !important;
+        margin: 0.1em 0 0.28em !important;
+        color: var(--blue) !important;
+      }
+
+      .reveal .lead {
+        font-size: 0.62em !important;
+        line-height: 1.48 !important;
+        color: #475569 !important;
+        margin-bottom: 12px !important;
+        max-width: 1350px !important;
+      }
+
+      .reveal .sublead {
+        font-size: 0.52em !important;
+        line-height: 1.42 !important;
+        color: var(--muted) !important;
+      }
+
+      .reveal .eyebrow {
+        font-size: 0.38em !important;
+        letter-spacing: 0.12em !important;
+        text-transform: uppercase !important;
+        color: var(--cyan) !important;
+        margin-bottom: 0.25em !important;
+      }
+
+      .reveal .quote {
+        font-size: 0.64em !important;
+        line-height: 1.42 !important;
+      }
+
+      /* 代码块与行号视觉增强：与 Lecture_6_x 系列保持一致，大教室投影清晰字号(~32px)、行距1.68、行号分割线 */
+      .reveal pre {
+        width: 100% !important;
+        font-size: 0.72em !important;
+        line-height: 1.68 !important;
+        background: #ffffff !important;
+        border: 1px solid rgba(30, 56, 96, 0.18) !important;
+        border-radius: 18px !important;
+        box-shadow: 0 10px 26px rgba(31, 56, 88, 0.08) !important;
+        margin: 16px auto !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+      }
+
+      .reveal pre code {
+        display: block !important;
+        padding: 18px 24px !important;
+        overflow-x: auto !important;
+        background: #ffffff !important;
+        color: #1e293b !important;
+        font-family:
+          'Fira Code', 'JetBrains Mono', 'SF Mono', 'Consolas', 'Menlo', monospace !important;
+        font-size: 1em !important;
+        line-height: 1.68 !important;
+        tab-size: 2 !important;
+      }
+
+      .reveal pre code table,
+      .reveal pre code table.hljs-ln,
+      .reveal pre code tr,
+      .reveal pre code td,
+      .reveal pre code .hljs-ln-code,
+      .reveal pre code .hljs-ln-numbers,
+      .reveal pre code .hljs-ln-line,
+      .reveal pre code span {
+        font-family: inherit !important;
+        font-size: 1em !important;
+        line-height: 1.68 !important;
+      }
+
+      .reveal pre code table,
+      .reveal pre code table.hljs-ln {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        margin: 0 !important;
+        background: transparent !important;
+      }
+
+      .reveal pre code table.hljs-ln td {
+        border: 0 !important;
+        padding: 2px 0 !important;
+        vertical-align: middle !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+      }
+
+      .reveal pre code table.hljs-ln td.hljs-ln-numbers,
+      .reveal pre code td.hljs-ln-numbers,
+      .reveal pre code .hljs-ln-numbers {
+        width: 42px !important;
+        min-width: 42px !important;
+        padding: 2px 1ch 2px 0 !important;
+        margin-right: 0 !important;
+        color: #94a3b8 !important;
+        font-weight: 600 !important;
+        text-align: right !important;
+        border-right: 2px solid rgba(21, 125, 184, 0.25) !important;
+        user-select: none !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+      }
+
+      .reveal pre code table.hljs-ln td.hljs-ln-code,
+      .reveal pre code td.hljs-ln-code,
+      .reveal pre code .hljs-ln-code {
+        padding: 2px 0 2px 1ch !important;
+        white-space: pre !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+      }
+
+      .reveal pre code tr:hover td {
+        background: rgba(21, 125, 184, 0.05) !important;
+      }
+
+      .card {
+        padding: 16px 20px !important;
+      }
+
+      .card p,
+      .card li {
+        font-size: 0.6em !important;
+        line-height: 1.45 !important;
+      }
+
+      .activity p,
+      .activity li {
+        font-size: 0.6em !important;
+        line-height: 1.45 !important;
+      }
+
+      .question p {
+        font-size: 0.72em !important;
+        line-height: 1.45 !important;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="reveal">
+      <div class="slides">
+        <section id="sec-1">
+          <span class="slide-no">#sec-1</span>
+          <div class="title-slide">
+            <div class="eyebrow">Computer Graphics · Chapter 7 · 01</div>
+            <h1>为什么需要纹理映射？</h1>
+            <p class="lead fragment fade-up">从数字图像到片元颜色</p>
+            <div class="title-flow">
+              <span class="chip fragment fade-up">颜色之外的表面细节</span
+              ><span class="chip fragment fade-up">纹理与缓存的区别</span
+              ><span class="chip fragment fade-up">片元着色中的纹理采样</span>
+            </div>
+            <!--div class="note-strip fragment fade-up">第七章 · 纹理映射 ｜ 40分钟教学单元 ｜ 幻灯片中图与Demo为资源占位符</div>
+          --></div>
+          <aside class="notes">
+            第一次课 ·
+            主题一：理解纹理映射的原理。本课时40分钟，按“问题—预测—原理—图示/交互—迁移—Exit
+            Ticket”教学。所有示意图与Demo均为有说明的占位符。使用方向键翻页，S打开演讲者视图（Reveal可用时）；若未安装Reveal库，页面提供简易离线浏览模式。
+          </aside>
+        </section>
+        <section id="sec-2">
+          <section id="sec-2-1" data-timing="lesson">
+            <span class="slide-no">#sec-2-1</span>
+            <div class="eyebrow">Bridge-in · Same geometry</div>
+            <h2>同一个橘子模型，为什么一眼就能认出“表皮”？</h2>
+            <p class="lead fragment fade-up">
+              第六章解决了“为什么有明暗与高光”；今天固定几何、相机与灯光，只改变表面的细节。
+            </p>
+            <div
+              class="media-shell asset-shell fragment fade-up"
+              style="height: 560px"
+              data-resource="R07-01"
+              data-kind="图"
+              data-target="images/chap07/ch07-R07-01.png"
+            >
+              <div class="asset-holder">
+                <div class="asset-pictogram">▧</div>
+                <span class="asset-tag">图 · R07-01</span
+                ><strong>几何相同的橘子：纯色着色 / 彩色纹理 / 法线扰动</strong
+                ><small class="ph-desc"
+                  >三个小图完全共用几何轮廓和观察角度；只改变表面细节呈现。</small
+                ><small>建议尺寸：16:9；详见《素材与交互Demo提示词.md》</small
+                ><small class="ph-legacy"
+                  >旧课件可复用参考：chapter-7-2.html:
+                  ch07-orange-shaded.png、ch07-orange-texmap.png、ch07-orange-bumpmap.png</small
+                ><small class="ph-target">素材位置：images/chap07/ch07-R07-01.png</small>
+              </div>
+            </div>
+            <aside class="notes">
+              【本组时间建议】Bridge-in · Chapter 6 →
+              7：4分钟，含本组2页；本课时合计40分钟。比较三幅图时，先锁定几何不变，第三幅仅扰动法线。不要暗示贴图会自动改变轮廓。
+            </aside>
+          </section>
+          <section id="sec-2-2" data-timing="lesson">
+            <span class="slide-no">#sec-2-2</span>
+            <div class="eyebrow">Predict · 1 min</div>
+            <h2>先预测：增加纹理会增加三角面片吗？</h2>
+            <div class="question-card fragment fade-up">
+              <div class="q">为球体换成橘皮颜色图，哪一项通常需要新增？</div>
+              <div class="answers">
+                <span>A. 许多三角形</span><span>B. 一组UV坐标和纹理数据</span
+                ><span>C. 新的投影矩阵</span><span>D. 新的深度缓存</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              选择 B。保留“照片本身不能生成真实几何凸起”的疑问，留到第5课时。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Bridge-in · Chapter 6 →
+              7：4分钟，含本组2页；本课时合计40分钟。答案B；区分纹理坐标、几何顶点与材质数据。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-3">
+          <section id="sec-3-1" data-timing="lesson">
+            <span class="slide-no">#sec-3-1</span>
+            <div class="eyebrow">Model complexity vs detail</div>
+            <h2>为什么不能只靠几何建模？</h2>
+            <div class="three-col">
+              <div class="card fragment fade-up">
+                <h3>几何模型</h3>
+                <p>描述外形、轮廓、空间位置和可见性。</p>
+              </div>
+              <div class="card fragment fade-up">
+                <h3>光照与材质</h3>
+                <p>依据法向量、光源、观察方向计算明暗。</p>
+              </div>
+              <div class="card fragment fade-up">
+                <h3>纹理数据</h3>
+                <p>提供高频的表面颜色或其他局部信息。</p>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              纹理常减少“为颜色细节细分网格”的需要，但不代替必要的几何形状。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Concept · Texture &amp; Image：9分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-3-2" data-timing="lesson">
+            <span class="slide-no">#sec-3-2</span>
+            <div class="eyebrow">Texture mapping · Core</div>
+            <h2>纹理映射：把图案作为绘制过程中的输入</h2>
+            <p class="lead fragment fade-up">
+              纹理图像先定义在自己的坐标空间中；绘制对象时，依据表面位置查询图像数据。
+            </p>
+            <div class="flow">
+              <span class="node fragment fade-up">图像 / 纹理数据</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">顶点UV坐标</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">片元纹理坐标</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">纹理采样</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">片元颜色</span>
+            </div>
+            <div class="note-strip fragment fade-up">
+              “映射”强调对应关系，不等于把一张照片在屏幕上直接叠加。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Concept · Texture &amp; Image：9分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-3-3" data-timing="lesson">
+            <span class="slide-no">#sec-3-3</span>
+            <div class="eyebrow">Texture data · Beyond RGB</div>
+            <h2>纹理可保存的，不止是颜色</h2>
+            <div class="three-col">
+              <div class="card fragment fade-up">
+                <h3>颜色纹理</h3>
+                <p>存储表面颜色：木纹、皮肤、棋盘格。</p>
+              </div>
+              <div class="card fragment fade-up">
+                <h3>标量纹理</h3>
+                <p>存储灰度、高度、掩码或体数据标量。</p>
+              </div>
+              <div class="card fragment fade-up">
+                <h3>向量纹理</h3>
+                <p>例如法线贴图：使用RGB编码方向。</p>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">后两类只识别用途，第5课时继续学习。</div>
+            <aside class="notes">
+              【本组时间建议】Concept · Texture &amp; Image：9分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-3-4" data-timing="lesson">
+            <span class="slide-no">#sec-3-4</span>
+            <div class="eyebrow">Bridge · Lighting model</div>
+            <h2>纹理与第六章Phong光照怎么结合？</h2>
+            <p class="lead fragment fade-up">
+              先采样获得纹理颜色，再选择其与材质和光照项的组合方式。
+            </p>
+            <div class="mathbox fragment fade-up">
+              C<sub>final</sub> = C<sub>ambient</sub> + C<sub>texture</sub> × C<sub
+                >diffuse-light</sub
+              >
+              + C<sub>specular</sub>
+            </div>
+            <div class="note-strip fragment fade-up">
+              这里只是一个简化示例，不是所有材质/管线都必须采用相同的组合公式。镜面高光不宜无条件乘以漫反射贴图。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Concept · Texture &amp;
+              Image：9分钟，含本组6页；本课时合计40分钟。强调简化模型的适用范围。原第6章的环境、漫反、镜面需区分。
+            </aside>
+          </section>
+          <section id="sec-3-5" data-timing="lesson">
+            <span class="slide-no">#sec-3-5</span>
+            <div class="eyebrow">Classification · Three techniques</div>
+            <h2>颜色纹理、环境映射、凹凸映射：差异在哪里？</h2>
+            <table class="fragment fade-up">
+              <thead>
+                <tr>
+                  <th>技术</th>
+                  <th>数据作用</th>
+                  <th>典型效果</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>颜色纹理</td>
+                  <td>查询表面颜色</td>
+                  <td>木纹、砖墙、橘皮颜色</td>
+                </tr>
+                <tr>
+                  <td>环境映射</td>
+                  <td>按反射方向查询环境</td>
+                  <td>金属球反射周围场景</td>
+                </tr>
+                <tr>
+                  <td>凹凸/法线映射</td>
+                  <td>扰动光照使用的法向量</td>
+                  <td>无额外网格的局部明暗起伏</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="note-strip fragment fade-up">名称相近，但影响的渲染环节不同。</div>
+            <aside class="notes">
+              【本组时间建议】Concept · Texture &amp; Image：9分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-3-6" data-timing="lesson">
+            <span class="slide-no">#sec-3-6</span>
+            <div class="eyebrow">Transfer · Medical visualization</div>
+            <h2>换一个对象：医学模型查看器</h2>
+            <p class="lead fragment fade-up">
+              骨骼或医疗器械的三维模型已经完成几何与Phong着色。添加一幅标签或彩色纹理，能否改变其骨架形状？
+            </p>
+            <div class="question-card fragment fade-up">
+              <div class="q">你希望在模型表面绘制解剖区域颜色标记，首选增加什么？</div>
+              <div class="answers">
+                <span>A. 颜色/标注纹理及UV坐标</span><span>B. 随机增加三角形</span
+                ><span>C. 只修改近裁剪面</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              正确答案 A。纹理用于信息表达，不应暗示单靠颜色贴图即可提高医疗诊断准确性。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Concept · Texture &amp;
+              Image：9分钟，含本组6页；本课时合计40分钟。医学可视化只作为信息表达示例；不做诊断解释。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-4">
+          <section id="sec-4-1" data-timing="lesson">
+            <span class="slide-no">#sec-4-1</span>
+            <div class="eyebrow">7.1 Buffers · 7.2 Images</div>
+            <h2>帧缓存、纹理：都离散，但存什么？</h2>
+            <div
+              class="media-shell asset-shell fragment fade-up"
+              style="height: 540px"
+              data-resource="R07-02"
+              data-kind="图"
+              data-target="images/chap07/ch07-R07-02.png"
+            >
+              <div class="asset-holder">
+                <div class="asset-pictogram">▧</div>
+                <span class="asset-tag">图 · R07-02</span><strong>帧缓存与纹理存储的差别</strong
+                ><small class="ph-desc"
+                  >上：颜色/深度/模板附着图；下：独立二维纹理；箭头表示片元读纹理、写帧缓存。</small
+                ><small>建议尺寸：16:9；详见《素材与交互Demo提示词.md》</small
+                ><small class="ph-legacy"
+                  >旧课件可复用参考：chapter-7-1.html:
+                  ch07-buffer-illu.png、ch07-buffer-figs.png</small
+                ><small class="ph-target">素材位置：images/chap07/ch07-R07-02.png</small>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              帧缓存是渲染目标的组织方式；纹理可作采样数据，也可作为某些帧缓存附着对象。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Discrete data · Buffer and texel：8分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-4-2" data-timing="lesson">
+            <span class="slide-no">#sec-4-2</span>
+            <div class="eyebrow">Digital image · Resolution</div>
+            <h2>一幅数字图像是一个离散数组</h2>
+            <p class="lead fragment fade-up">
+              例如RGBA8的256×256图像：每个像素有R、G、B、A四个8位通道。
+            </p>
+            <div class="mathbox fragment fade-up">256 × 256 × 4 Byte = 262,144 Byte = 256 KB</div>
+            <div class="note-strip fragment fade-up">
+              这是未压缩像素数据量，不含图像文件格式头、压缩、Mipmap和其他内存开销。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Discrete data · Buffer and texel：8分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-4-3" data-timing="lesson">
+            <span class="slide-no">#sec-4-3</span>
+            <div class="eyebrow">Pixel vs Texel</div>
+            <h2>像素Pixel与纹素Texel不是同一个点</h2>
+            <div class="three-col">
+              <div class="card fragment fade-up">
+                <h3>Pixel · 像素</h3>
+                <p>最终屏幕/图像上的离散位置。</p>
+              </div>
+              <div class="card fragment fade-up">
+                <h3>Texel · 纹素</h3>
+                <p>纹理图像中的离散采样元素。</p>
+              </div>
+              <div class="card fragment fade-up">
+                <h3>Fragment · 片元</h3>
+                <p>光栅化生成的候选像素贡献；通过测试后才能写入颜色缓存。</p>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              单个片元对应的纹理样本不一定恰好落在一个纹素中心。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Discrete data · Buffer and texel：8分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-4-4" data-timing="lesson">
+            <span class="slide-no">#sec-4-4</span>
+            <div class="eyebrow">Normalized coordinates</div>
+            <h2>从纹素数组中查询颜色，需要坐标</h2>
+            <div
+              class="media-shell asset-shell fragment fade-up"
+              style="height: 540px"
+              data-resource="R07-03"
+              data-kind="图"
+              data-target="images/chap07/ch07-R07-03.png"
+            >
+              <div class="asset-holder">
+                <div class="asset-pictogram">▧</div>
+                <span class="asset-tag">图 · R07-03</span><strong>8×8棋盘纹理的纹素与UV空间</strong
+                ><small class="ph-desc">显示纹素中心、归一化s/t轴、一个非整数采样位置。</small
+                ><small>建议尺寸：16:9；详见《素材与交互Demo提示词.md》</small
+                ><small class="ph-target">素材位置：images/chap07/ch07-R07-03.png</small>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              纹素采样通常使用连续坐标，过滤决定如何从附近的离散纹素求值。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Discrete data · Buffer and texel：8分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-4-5" data-timing="lesson">
+            <span class="slide-no">#sec-4-5</span>
+            <div class="eyebrow">Data distinction</div>
+            <h2>数据往返：为什么纹理不是“最终屏幕截图”？</h2>
+            <div class="flow">
+              <span class="node fragment fade-up">CPU生成 / 读取图像</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">上传GPU纹理</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">片元采样</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">颜色 / 深度测试</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">显示图像</span>
+            </div>
+            <div class="note-strip fragment fade-up">
+              读取、上传与渲染是不同事件；前端屏幕像素不能替代纹理对象本身。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Discrete data · Buffer and texel：8分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-5">
+          <section id="sec-5-1" data-timing="lesson">
+            <span class="slide-no">#sec-5-1</span>
+            <div class="eyebrow">Pipeline · Geometry × texture</div>
+            <h2>两条数据路径在哪里汇合？</h2>
+            <div
+              class="media-shell asset-shell fragment fade-up"
+              style="height: 540px"
+              data-resource="R07-04"
+              data-kind="图"
+              data-target="images/chap07/ch07-R07-04.png"
+            >
+              <div class="asset-holder">
+                <div class="asset-pictogram">▧</div>
+                <span class="asset-tag">图 · R07-04</span
+                ><strong>WebGL2的几何路径与纹理数据路径</strong
+                ><small class="ph-desc"
+                  >顶点/光栅化产生UV；纹理数据独立进入纹理单元，片元着色器中采样结合。</small
+                ><small>建议尺寸：16:9；详见《素材与交互Demo提示词.md》</small
+                ><small class="ph-legacy"
+                  >旧课件可复用参考：chapter-7-2.html、chapter-7-3.html: ch07-pixelpip.png</small
+                ><small class="ph-target">素材位置：images/chap07/ch07-R07-04.png</small>
+              </div>
+            </div>
+            <aside class="notes">
+              【本组时间建议】GPU pipeline · Where texture meets
+              geometry：10分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-5-2" data-timing="lesson">
+            <span class="slide-no">#sec-5-2</span>
+            <div class="eyebrow">Attribute → varying → texture</div>
+            <h2>纹理坐标来自顶点，颜色在片元中被查询</h2>
+            <div class="item-list">
+              <div class="item fragment fade-up">
+                <span class="number">1</span><span>应用程序为每个相关顶点提供位置和UV。</span>
+              </div>
+              <div class="item fragment fade-up">
+                <span class="number">2</span><span>顶点着色器向光栅化阶段输出UV。</span>
+              </div>
+              <div class="item fragment fade-up">
+                <span class="number">3</span><span>光栅化为每个片元插值UV。</span>
+              </div>
+              <div class="item fragment fade-up">
+                <span class="number">4</span><span>片元着色器使用采样器读取纹理颜色。</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              这条数据链是WebGL2纹理映射的核心，后两课时会逐段实现。
+            </div>
+            <aside class="notes">
+              【本组时间建议】GPU pipeline · Where texture meets
+              geometry：10分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-5-3" data-timing="lesson">
+            <span class="slide-no">#sec-5-3</span>
+            <div class="eyebrow">Per-fragment sampling</div>
+            <h2>为什么不在每个顶点上只取一次纹理颜色？</h2>
+            <div class="two-col">
+              <div>
+                <div class="two-col">
+                  <div class="card fragment fade-up">
+                    <h3>只在顶点取样</h3>
+                    <p>三角形内部只能插值少量顶点颜色，高频纹理细节丢失。</p>
+                  </div>
+                  <div class="card fragment fade-up">
+                    <h3>逐片元取样</h3>
+                    <p>每个片元利用插值UV访问纹理，保留图像中的图案细节。</p>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 290px"
+                  data-resource="R07-05"
+                  data-kind="图"
+                  data-target="images/chap07/ch07-R07-05.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">图 · R07-05</span
+                    ><strong>顶点取样与逐片元取样的对比</strong
+                    ><small class="ph-desc"
+                      >同一大三角形；左侧模糊颜色插值，右侧清晰棋盘纹理。</small
+                    ><small>建议尺寸：16:9；详见《素材与交互Demo提示词.md》</small
+                    ><small class="ph-target">素材位置：images/chap07/ch07-R07-05.png</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              真实GPU纹理采样还可能依赖导数、LOD与过滤；第4课时讨论。
+            </div>
+            <aside class="notes">
+              【本组时间建议】GPU pipeline · Where texture meets
+              geometry：10分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-5-4" data-timing="lesson">
+            <span class="slide-no">#sec-5-4</span>
+            <div class="eyebrow">Where it can be used</div>
+            <h2>纹理能改变哪些渲染参数？</h2>
+            <table class="fragment fade-up">
+              <thead>
+                <tr>
+                  <th>输入</th>
+                  <th>典型使用位置</th>
+                  <th>不能直接推出</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>颜色图</td>
+                  <td>调制漫反射或输出基色</td>
+                  <td>表面真实起伏</td>
+                </tr>
+                <tr>
+                  <td>法线图</td>
+                  <td>改变逐片元法向量</td>
+                  <td>网格轮廓变化</td>
+                </tr>
+                <tr>
+                  <td>环境图</td>
+                  <td>按反射方向得到颜色</td>
+                  <td>完整光线追踪</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="note-strip fragment fade-up">
+              这是三类常见用途，部分高级管线还含粗糙度、金属度等纹理。
+            </div>
+            <aside class="notes">
+              【本组时间建议】GPU pipeline · Where texture meets
+              geometry：10分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-5-5" data-timing="lesson">
+            <span class="slide-no">#sec-5-5</span>
+            <div class="eyebrow">Misconception · More is not always better</div>
+            <h2>一种常见误解：增加贴图分辨率一定更清晰？</h2>
+            <div class="question-card fragment fade-up">
+              <div class="q">
+                如果对象在屏幕上只占10×10像素，强行使用4096×4096棋盘纹理能保证不闪烁吗？
+              </div>
+              <div class="answers">
+                <span>A. 能，分辨率越高越清楚</span><span>B. 不能，还需要合适的缩小过滤</span
+                ><span>C. 可以绕过光栅化</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">答案 B；这为第4课时纹理采样埋下问题。</div>
+            <aside class="notes">
+              【本组时间建议】GPU pipeline · Where texture meets
+              geometry：10分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-6">
+          <section id="sec-6-1" data-timing="lesson">
+            <span class="slide-no">#sec-6-1</span>
+            <div class="eyebrow">Interactive Demo · Experiment</div>
+            <h2>D07-01 · 图像纹素与片元颜色观察器</h2>
+            <div
+              class="grid2 fragment fade-up"
+              style="gap: 20px; align-items: stretch; margin-top: 14px; margin-bottom: 12px"
+            >
+              <!-- 左侧：Demo 启动卡片与核心功能概览 -->
+              <div
+                class="card"
+                style="
+                  padding: 18px 22px;
+                  border-radius: 18px;
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: space-between;
+                  background: linear-gradient(135deg, #ffffff, #f4f9fd);
+                  border: 1px solid var(--line);
+                "
+              >
+                <div>
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      justify-content: space-between;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    <span
+                      class="pill"
+                      style="
+                        font-size: 0.42em;
+                        padding: 0.3em 0.8em;
+                        background: #e0f2fe;
+                        color: var(--cyan);
+                        border: 1px solid rgba(2, 132, 199, 0.25);
+                      "
+                      >D07-01 · 教学实验台</span
+                    >
+                    <span class="small" style="font-size: 0.46em; color: var(--muted)"
+                      >8×8 纹素 × 连续UV采样 × 片元输出</span
+                    >
+                  </div>
+                  <h3 style="margin: 0 0 8px 0; font-size: 0.92em; color: #14345e">
+                    像素—纹素—片元：三栏教学演示
+                  </h3>
+                  <p
+                    style="font-size: 0.56em; line-height: 1.5; color: #475569; margin: 0 0 10px 0"
+                  >
+                    同步联动展示纹理图像中的离散纹素、连续 UV
+                    坐标采样位置，以及最终输出到屏幕矩形的片元颜色。
+                  </p>
+                  <div
+                    style="
+                      background: #ffffff;
+                      border: 1px solid var(--line);
+                      border-radius: 12px;
+                      padding: 10px 14px;
+                      margin-bottom: 14px;
+                    "
+                  >
+                    <div style="font-size: 0.52em; line-height: 1.6; color: #1e293b">
+                      <div>
+                        🔹 <strong>纹素空间</strong>：观察 8×8 纹理数组的离散格子与 RGBA 数值
+                      </div>
+                      <div>
+                        🔹 <strong>连续采样</strong>：移动采样点 $(u,v)$，对比最近邻 (Nearest)
+                        与双线性 (Bilinear) 过滤
+                      </div>
+                      <div>
+                        🔹 <strong>片元输出</strong>：实时查看 Linear RGB 采样计算与 sRGB
+                        显示编码结果
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <a
+                    class="demo-btn"
+                    href="./Chap_demos/chap7/D07-01_像素-纹素-片元教学演示.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style="
+                      width: 100%;
+                      min-height: 52px;
+                      font-size: 0.64em;
+                      font-weight: 800;
+                      border-radius: 14px;
+                      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.22);
+                      display: flex;
+                      align-items: center;
+                      justify-content: center;
+                      gap: 8px;
+                    "
+                  >
+                    <span>▶ 启动交互 Demo：像素—纹素—片元教学演示</span>
+                    <span style="font-size: 0.8em; opacity: 0.85">↗</span>
+                  </a>
+                </div>
+              </div>
+
+              <!-- 右侧：课堂观察任务面板 -->
+              <div
+                class="activity card"
+                style="
+                  padding: 18px 22px;
+                  border-radius: 18px;
+                  border-left: 6px solid var(--green);
+                  background: linear-gradient(135deg, rgba(5, 150, 105, 0.06), #ffffff);
+                  border-top: 1px solid var(--line);
+                  border-right: 1px solid var(--line);
+                  border-bottom: 1px solid var(--line);
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: space-between;
+                  margin-top: 0;
+                "
+              >
+                <div>
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      justify-content: space-between;
+                      margin-bottom: 6px;
+                    "
+                  >
+                    <span class="tag" style="color: var(--green); font-size: 0.46em"
+                      >课堂观察任务</span
+                    >
+                    <span class="timer" style="font-size: 0.5em">4 min</span>
+                  </div>
+                  <h3 style="margin: 0 0 10px 0; font-size: 0.92em; color: #14345e">
+                    带着问题观察与验证
+                  </h3>
+
+                  <ol
+                    class="step-list"
+                    style="margin: 0; padding-left: 1.8em; font-size: 0.54em; line-height: 1.55"
+                  >
+                    <li style="margin-bottom: 8px">
+                      <strong>区分纹素与像素</strong>：在左侧 8×8
+                      纹理中定位一个纹素，再观察右侧渲染矩形中多个屏幕像素如何共同对应同一个纹素。
+                    </li>
+                    <li style="margin-bottom: 8px">
+                      <strong>非整数 UV 采样</strong>：将采样点移到两个纹素边界之间，观察连续
+                      $(u,v)$ 坐标如何落入 2×2 邻域。
+                    </li>
+                    <li style="margin-bottom: 8px">
+                      <strong>切换过滤方式</strong
+                      >：在最近邻（Nearest）与双线性（Bilinear）之间切换，对比片元颜色是“跳变”还是“平滑过渡”。
+                    </li>
+                    <li>
+                      <strong>色彩管线对应</strong>：对比采样得到的 Linear RGB
+                      数值与最终写入帧缓存的 sRGB 颜色。
+                    </li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+            <aside class="notes">
+              【本组时间建议】Observe · Predict ·
+              Explain：6分钟，含本组3页；本课时合计40分钟。点击按钮在新标签页打开交互Demo，结合右侧四个问题引导课堂观察。
+            </aside>
+          </section>
+          <section id="sec-6-2" data-timing="lesson">
+            <span class="slide-no">#sec-6-2</span>
+            <div class="eyebrow">Activity · Trace one pixel</div>
+            <h2>验证任务：三个“颜色”不要混为一谈</h2>
+            <div class="item-list">
+              <div class="item fragment fade-up">
+                <span class="number">1</span><span>指出一幅图像中的纹素；说出其RGBA值。</span>
+              </div>
+              <div class="item fragment fade-up">
+                <span class="number">2</span
+                ><span>指出几何对象的某个片元；说明它的UV可能是连续小数。</span>
+              </div>
+              <div class="item fragment fade-up">
+                <span class="number">3</span
+                ><span>解释片元着色器如何读取纹素并形成候选输出颜色。</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              学生口头解释“图像→坐标→采样→片元颜色”的因果链。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Observe · Predict · Explain：6分钟，含本组3页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-6-3" data-timing="lesson">
+            <span class="slide-no">#sec-6-3</span>
+            <div class="eyebrow">Quick check</div>
+            <h2>课堂小练习：找出漏掉的环节</h2>
+            <div class="question-card fragment fade-up">
+              <div class="q">下面哪种流程最符合WebGL2的常见纹理映射？</div>
+              <div class="answers">
+                <span>A. 模型→投影→立刻读取屏幕颜色</span
+                ><span>B. 顶点UV→插值UV→片元texture()→输出颜色</span
+                ><span>C. 纹理直接改变每个顶点位置</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              参考答案 B；A混淆屏幕缓存，C混淆颜色贴图与几何位移。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Observe · Predict · Explain：6分钟，含本组3页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-7">
+          <section id="sec-7-1" data-timing="lesson">
+            <span class="slide-no">#sec-7-1</span>
+            <div class="eyebrow">Summary · 7-1</div>
+            <h2>本课知识闭环：纹理带来什么？</h2>
+            <div class="flow">
+              <span class="node fragment fade-up">二维纹理数据</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">顶点UV</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">插值后的片元UV</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">纹理颜色</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">最终外观</span>
+            </div>
+            <div class="note-strip fragment fade-up">
+              几何负责形状、光照负责明暗、纹理为渲染补充细节。下节课回答UV如何指定。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Summary · Exit ticket：3分钟，含本组2页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-7-2" data-timing="lesson">
+            <span class="slide-no">#sec-7-2</span>
+            <div class="eyebrow">Exit Ticket · 30 sec</div>
+            <h2>Exit Ticket：为何“贴图”不是粘屏幕？</h2>
+            <div class="question-card fragment fade-up">
+              <div class="q">说出两种不同的坐标/存储对象，并说明纹理颜色进入哪一个着色阶段。</div>
+              <div class="answers"><span>提示：纹理空间、顶点UV、片元着色器</span></div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              预期：纹理图像在纹理空间，顶点有UV，经光栅化插值后由片元着色器采样；不只是覆盖屏幕截图。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Summary · Exit ticket：3分钟，含本组2页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+      </div>
+    </div>
+    <div class="fallback-hud">
+      <button id="fallback-prev" aria-label="上一页">◀</button><span id="fallback-number">1/1</span
+      ><button id="fallback-next" aria-label="下一页">▶</button
+      ><span style="font-size: 11px; color: #71869b">方向键翻页 · S备注</span>
+    </div>
+    <script src="/vendor/reveal/reveal.js"></script>
+    <script src="/vendor/reveal/zoom/zoom.js"></script>
+    <script src="/vendor/reveal/notes/notes.js"></script>
+    <script src="/vendor/reveal/search/search.js"></script>
+    <script src="/vendor/reveal/highlight/highlight.js"></script>
+    <script src="/vendor/reveal/math/math.js"></script>
+    <script>
+      // Replace graphic placeholders automatically after their new files are available.
+      (function () {
+        document.querySelectorAll('.asset-shell[data-resource]').forEach((shell) => {
+          const target = shell.getAttribute('data-target');
+          if (shell.dataset.kind === '图') {
+            const img = new Image();
+            img.onload = () => {
+              img.className = 'media-loaded';
+              img.alt = shell.querySelector('strong')?.textContent || '教学图';
+              shell.replaceChildren(img);
+            };
+            img.src = target;
+          } else {
+            // Demo loading is opt-in, so file:// does not show a broken iframe before creation.
+            // To embed a completed demo, give the shell data-embed="true" and put HTML at data-target.
+            if (shell.dataset.embed === 'true') {
+              const frame = document.createElement('iframe');
+              frame.className = 'demo-loaded';
+              frame.title = shell.querySelector('strong')?.textContent || '教学Demo';
+              frame.src = target;
+              shell.replaceChildren(frame);
+            }
+          }
+        });
+        const plugins = [];
+        if (window.Reveal) {
+          for (const pl of [
+            window.RevealZoom,
+            window.RevealNotes,
+            window.RevealSearch,
+            window.RevealHighlight,
+          ]) {
+            if (pl) plugins.push(pl);
+          }
+          if (window.RevealMath && window.RevealMath.KaTeX) plugins.push(window.RevealMath.KaTeX);
+          Reveal.initialize({
+            width: 1600,
+            height: 900,
+            margin: 0.055,
+            minScale: 0.2,
+            maxScale: 1.5,
+            defaultTiming: 110,
+            totalTime: 2400,
+            controls: true,
+            progress: true,
+            slideNumber: 'c/t',
+            center: true,
+            transition: 'fade',
+            backgroundTransition: 'fade',
+            hash: false,
+            plugins,
+          });
+        } else {
+          // A tiny keyboard/fragment fallback for direct opening without the local Reveal distribution.
+          document.body.classList.add('fallback');
+          const all = Array.from(document.querySelector('.slides').querySelectorAll('section'));
+          const pages = all.filter((s) => !s.querySelector(':scope > section'));
+          const printMode = new URLSearchParams(location.search).has('print-pdf');
+          const bar = document.getElementById('fallback-number');
+          let idx = Number(new URLSearchParams(location.search).get('slide') || '1') - 1;
+          idx = Math.max(0, Math.min(idx, pages.length - 1));
+          function fit() {
+            let scale = Math.min(innerWidth / 1600, innerHeight / 900) * 0.96;
+            document.documentElement.style.setProperty('--fallback-scale', String(scale));
+          }
+          function fragments(page) {
+            return Array.from(page.querySelectorAll('.fragment'));
+          }
+          function setPage(i, restoreAll = false) {
+            idx = Math.max(0, Math.min(i, pages.length - 1));
+            all.forEach((s) => s.classList.remove('is-visible', 'is-parent-active'));
+            const page = pages[idx];
+            page.classList.add('is-visible');
+            let p = page.parentElement.closest('section');
+            if (p) p.classList.add('is-parent-active');
+            pages.forEach((s, j) =>
+              fragments(s).forEach((f) => f.classList.toggle('visible', restoreAll || j < idx)),
+            );
+            bar.textContent = idx + 1 + '/' + pages.length;
+          }
+          function next() {
+            const hidden = fragments(pages[idx]).find((f) => !f.classList.contains('visible'));
+            if (hidden) {
+              hidden.classList.add('visible');
+              return;
+            }
+            setPage(idx + 1);
+          }
+          function prev() {
+            const visible = fragments(pages[idx]).filter((f) => f.classList.contains('visible'));
+            if (visible.length) {
+              visible[visible.length - 1].classList.remove('visible');
+              return;
+            }
+            setPage(idx - 1, true);
+          }
+          if (printMode) {
+            document.body.classList.add('fallback-print');
+            all.forEach((s) => s.classList.add('is-visible', 'is-parent-active'));
+            document.querySelectorAll('.fragment').forEach((f) => f.classList.add('visible'));
+          } else {
+            setPage(idx);
+            document.getElementById('fallback-prev').onclick = prev;
+            document.getElementById('fallback-next').onclick = next;
+            addEventListener('keydown', (e) => {
+              if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) {
+                e.preventDefault();
+                next();
+              } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) {
+                e.preventDefault();
+                prev();
+              } else if (e.key.toLowerCase() === 's') {
+                const n =
+                  pages[idx].querySelector('aside.notes')?.textContent || '本页没有额外备注';
+                alert('演讲备注：\\n' + n);
+              }
+            });
+          }
+          fit();
+          addEventListener('resize', fit);
+        }
+      })();
+    </script>
+  </body>
+</html>

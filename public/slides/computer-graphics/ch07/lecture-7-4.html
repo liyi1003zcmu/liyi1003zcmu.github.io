@@ -1,0 +1,4430 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Lecture 7-4 · 纹理为什么会模糊、闪烁或重复？</title>
+    <link href="/vendor/reveal/reset.css" rel="stylesheet" />
+    <link href="/vendor/reveal/reveal.css" rel="stylesheet" />
+    <link href="/vendor/reveal/highlight/monokai.css" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f7f9fc;
+        --panel: #ffffff;
+        --panel2: #f2f6fb;
+        --text: #203044;
+        --muted: #5f7186;
+        --cyan: #157db8;
+        --blue: #2f64c8;
+        --amber: #9a5d00;
+        --green: #1e8a64;
+        --red: #c74b5a;
+        --line: rgba(30, 56, 96, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        background: var(--bg);
+      }
+
+      .reveal {
+        font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        color: var(--text);
+      }
+
+      .reveal .slides {
+        text-align: left;
+      }
+
+      .reveal h1,
+      .reveal h2,
+      .reveal h3 {
+        text-transform: none;
+        letter-spacing: -0.025em;
+        color: var(--text);
+        font-weight: 750;
+      }
+
+      .reveal h1 {
+        font-size: 2.2em;
+        line-height: 1.08;
+        margin: 0.12em 0 0.25em;
+      }
+
+      .reveal h2 {
+        font-size: 1.55em;
+        line-height: 1.15;
+        margin: 0.1em 0 0.4em;
+      }
+
+      .reveal h3 {
+        font-size: 1.08em;
+        color: var(--cyan);
+        margin: 0.2em 0 0.45em;
+      }
+
+      .reveal p,
+      .reveal li {
+        font-size: 0.78em;
+        line-height: 1.55;
+      }
+
+      .reveal ul {
+        margin: 0.25em 0 0.25em 1.05em;
+      }
+
+      .reveal li {
+        margin: 0.22em 0;
+      }
+
+      .reveal strong {
+        color: #14345e;
+      }
+
+      .reveal a {
+        color: var(--blue);
+        text-decoration: none;
+      }
+
+      .reveal pre {
+        width: 100%;
+        font-size: 0.78em;
+        border-radius: 16px;
+        box-shadow: none;
+        border: 1px solid var(--line);
+      }
+
+      .reveal code {
+        max-height: 520px;
+      }
+
+      .reveal section img {
+        border: 0;
+        box-shadow: none;
+        max-height: 560px;
+        object-fit: contain;
+      }
+
+      .reveal table {
+        font-size: 0.62em;
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+      }
+
+      .reveal th {
+        background: #dfeaf5;
+        color: var(--text);
+        padding: 0.55em 0.7em;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .reveal td {
+        padding: 0.55em 0.7em;
+        border-bottom: 1px solid var(--line);
+        color: var(--text);
+      }
+
+      .slide-no {
+        position: absolute;
+        right: 0;
+        top: -5px;
+        font-size: 0.28em;
+        color: #8a97aa;
+        letter-spacing: 0.12em;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45em;
+        font-size: 0.38em;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--cyan);
+        margin-bottom: 0.75em;
+      }
+
+      .eyebrow::before {
+        content: '';
+        width: 28px;
+        height: 3px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--cyan), var(--blue));
+      }
+
+      .lead {
+        font-size: 0.92em !important;
+        line-height: 1.45 !important;
+        color: var(--text);
+        max-width: 1350px;
+      }
+
+      .muted {
+        color: var(--muted) !important;
+      }
+
+      .reveal .accent {
+        color: var(--cyan);
+      }
+
+      .reveal .amber,
+      .reveal .warn {
+        color: var(--amber);
+      }
+
+      .reveal .green,
+      .reveal .check {
+        color: var(--green);
+      }
+
+      .reveal .red {
+        color: var(--red);
+      }
+
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px;
+        align-items: stretch;
+      }
+
+      .grid4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .card {
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 26px 28px;
+        box-shadow: 0 12px 28px rgba(31, 56, 88, 0.08);
+      }
+
+      .card h3 {
+        margin-top: 0;
+      }
+
+      .kpi {
+        font-size: 1.5em;
+        font-weight: 800;
+        color: #14345e;
+        line-height: 1;
+      }
+
+      .kicker {
+        font-size: 0.42em;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.13em;
+        font-weight: 700;
+      }
+
+      .pill {
+        display: inline-block;
+        padding: 0.28em 0.65em;
+        border-radius: 999px;
+        background: rgba(21, 125, 184, 0.08);
+        border: 1px solid rgba(21, 125, 184, 0.2);
+        font-size: 0.42em;
+        color: var(--cyan);
+        font-weight: 700;
+      }
+
+      .activity {
+        margin-top: 28px;
+        background: linear-gradient(135deg, rgba(21, 125, 184, 0.08), rgba(47, 100, 200, 0.04));
+        border: 1px solid rgba(21, 125, 184, 0.22);
+        border-left: 7px solid var(--cyan);
+        border-radius: 18px;
+        padding: 20px 24px;
+      }
+
+      .activity.ai {
+        background: linear-gradient(135deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.03));
+        border-color: rgba(30, 138, 100, 0.22);
+        border-left-color: var(--green);
+      }
+
+      .activity .tag {
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--cyan);
+      }
+
+      .activity.ai .tag {
+        color: var(--green);
+      }
+
+      .activity p {
+        margin: 0.25em 0 0;
+        font-size: 0.58em;
+      }
+
+      .timer {
+        float: right;
+        font-size: 0.88em;
+        color: var(--amber);
+        font-weight: 800;
+      }
+
+      .flow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 22px 0;
+      }
+
+      .vertical-flow {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        margin: 18px 0 10px;
+      }
+
+      .vertical-flow .node {
+        width: 100%;
+        max-width: 320px;
+        min-width: unset;
+        padding: 12px 18px;
+        text-align: center;
+      }
+
+      .vertical-flow .arrow {
+        font-size: 1.1em;
+        line-height: 1;
+        color: var(--cyan);
+        font-weight: 800;
+      }
+
+      .node {
+        min-width: 180px;
+        padding: 18px 20px;
+        border-radius: 18px;
+        background: #ffffff;
+        border: 1px solid rgba(30, 56, 96, 0.14);
+        text-align: center;
+        font-size: 0.58em;
+        font-weight: 700;
+        color: var(--text);
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.06);
+      }
+
+      .node.primary {
+        background: linear-gradient(180deg, #edf7fc, #e8f0ff);
+        border-color: rgba(21, 125, 184, 0.28);
+      }
+
+      .node.ai {
+        background: linear-gradient(180deg, #eefaf5, #eef8fb);
+        border-color: rgba(30, 138, 100, 0.24);
+      }
+
+      .arrow {
+        font-size: 0.85em;
+        color: var(--cyan);
+        font-weight: 800;
+      }
+
+      /* sec-5-1 各卡片与内部元素精密对齐 */
+      .course-map.ch2-core-map {
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+        gap: 14px;
+        width: 100%;
+        margin: 36px auto 20px;
+      }
+
+      .course-map.ch2-core-map .course-block {
+        flex: 1 1 0;
+        min-height: 230px;
+        padding: 24px 20px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        text-align: left;
+      }
+
+      .course-map.ch2-core-map .course-block span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: auto;
+        min-width: 48px;
+        align-self: flex-start;
+        padding: 4px 14px;
+        height: 34px;
+        border-radius: 10px;
+        background: #eaf5ff;
+        color: var(--cyan);
+        font-size: 0.44em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        margin-bottom: 16px;
+        white-space: nowrap;
+        box-sizing: border-box;
+      }
+
+      .course-map.ch2-core-map .course-block strong {
+        display: block;
+        font-size: 0.78em;
+        line-height: 1.28;
+        color: #14345e;
+        margin-bottom: 10px;
+        min-height: 2.6em;
+      }
+
+      .course-map.ch2-core-map .course-block small {
+        display: block;
+        font-size: 0.48em;
+        line-height: 1.45;
+        color: var(--muted);
+        margin-top: auto;
+      }
+
+      .course-map.ch2-core-map .course-arrow {
+        flex: 0 0 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--cyan);
+        font-size: 1.2em;
+        font-weight: 900;
+      }
+
+      .media-shell {
+        height: 470px;
+        border-radius: 22px;
+        overflow: hidden;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+      }
+
+      .media-shell img,
+      .media-shell video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #ffffff;
+      }
+
+      .media-shell.cover img,
+      .media-shell.cover video {
+        object-fit: cover;
+      }
+
+      .dual-image-shell {
+        padding: 16px;
+      }
+
+      .dual-image-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        width: 100%;
+        height: 100%;
+        align-items: center;
+      }
+
+      .dual-image-grid img {
+        width: 100%;
+        height: 100%;
+        max-height: 430px;
+        object-fit: contain;
+        border-radius: 12px;
+        background: #ffffff;
+      }
+
+      .media-placeholder {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 42px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        color: var(--muted);
+      }
+
+      .media-placeholder .icon {
+        font-size: 2em;
+        margin-bottom: 0.2em;
+      }
+
+      .media-placeholder strong {
+        font-size: 0.58em;
+        color: #14345e;
+      }
+
+      .media-placeholder small {
+        display: block;
+        max-width: 800px;
+        margin-top: 0.8em;
+        font-size: 0.33em;
+        line-height: 1.5;
+        color: #7a8899;
+      }
+
+      .quote {
+        font-size: 1.05em !important;
+        line-height: 1.48 !important;
+        padding: 24px 30px;
+        border-left: 6px solid var(--cyan);
+        background: rgba(21, 125, 184, 0.06);
+        border-radius: 0 16px 16px 0;
+      }
+
+      .title-slide {
+        height: 760px;
+        display: flex !important;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .title-slide::after {
+        content: '';
+        position: absolute;
+        inset: -80px -160px;
+        background:
+          radial-gradient(circle at 80% 30%, rgba(21, 125, 184, 0.08), transparent 33%),
+          radial-gradient(circle at 15% 80%, rgba(47, 100, 200, 0.06), transparent 28%);
+        z-index: -1;
+      }
+
+      .title-mark {
+        font-size: 0.38em;
+        color: var(--muted);
+        margin-top: 1.2em;
+      }
+
+      .question {
+        font-size: 1.32em !important;
+        line-height: 1.32 !important;
+        font-weight: 780;
+        max-width: 1250px;
+      }
+
+      .big {
+        font-size: 1.22em !important;
+      }
+
+      .micro {
+        font-size: 0.38em !important;
+        color: var(--muted);
+      }
+
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .vs {
+        text-align: center;
+        font-size: 1.1em;
+        font-weight: 900;
+        color: var(--amber);
+      }
+
+      .check {
+        color: var(--green);
+      }
+
+      .warn {
+        color: var(--amber);
+      }
+
+      .footer-src {
+        position: absolute;
+        bottom: -22px;
+        left: 0;
+        font-size: 0.22em !important;
+        color: #8d98a8 !important;
+        max-width: 1450px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .timeline {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 12px 20px;
+        align-items: center;
+      }
+
+      .time {
+        font-size: 0.52em;
+        font-weight: 800;
+        color: var(--amber);
+        text-align: right;
+      }
+
+      .event {
+        padding: 15px 20px;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        font-size: 0.55em;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+      }
+
+      .dotline {
+        position: absolute;
+        left: 151px;
+        top: 172px;
+        bottom: 95px;
+        border-left: 2px dashed rgba(154, 93, 0, 0.18);
+        z-index: -1;
+      }
+
+      .badge-new {
+        display: inline-block;
+        background: rgba(30, 138, 100, 0.08);
+        border: 1px solid rgba(30, 138, 100, 0.22);
+        color: var(--green);
+        font-size: 0.3em;
+        font-weight: 800;
+        padding: 0.35em 0.55em;
+        border-radius: 7px;
+        vertical-align: middle;
+        letter-spacing: 0.06em;
+      }
+
+      /* 医工交叉融合内容专用样式：保留内容标识，与新版课堂字体样式协同 */
+      .med-tag {
+        display: inline-block;
+        padding: 0.32em 0.72em;
+        border-radius: 999px;
+        background: rgba(30, 138, 100, 0.08);
+        border: 1px solid rgba(30, 138, 100, 0.24);
+        color: var(--green);
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        margin-bottom: 0.7em;
+      }
+
+      .med-strip {
+        margin-top: 22px;
+        padding: 16px 20px;
+        border-radius: 16px;
+        background: linear-gradient(90deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.04));
+        border: 1px solid rgba(30, 138, 100, 0.2);
+        font-size: 0.56em;
+        line-height: 1.5;
+      }
+
+      .med-strip strong {
+        color: var(--green);
+      }
+
+      /* Chapter 3 compatibility styles: keep the Chapter 2 visual language while supporting generated layouts */
+      .reveal .slides section {
+        padding: 0 6px;
+      }
+
+      #titlepage {
+        height: 760px;
+        display: flex !important;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      #titlepage::after {
+        content: '';
+        position: absolute;
+        inset: -80px -160px;
+        background:
+          radial-gradient(circle at 80% 30%, rgba(21, 125, 184, 0.08), transparent 33%),
+          radial-gradient(circle at 15% 80%, rgba(47, 100, 200, 0.06), transparent 28%);
+        z-index: -1;
+      }
+
+      .subtitle {
+        font-size: 0.92em !important;
+        line-height: 1.45 !important;
+        color: var(--text);
+        max-width: 1350px;
+      }
+
+      .state-diagram,
+      .pipeline,
+      .stack {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 22px 0;
+      }
+
+      .state-diagram {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        gap: 14px;
+        align-items: stretch;
+      }
+
+      .state-diagram .node {
+        min-height: 105px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+
+      .two-col,
+      .wide-left,
+      .wide-right {
+        display: grid;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .two-col {
+        grid-template-columns: 1.05fr 0.95fr;
+      }
+
+      .wide-left {
+        grid-template-columns: 1.18fr 0.82fr;
+      }
+
+      .wide-right {
+        grid-template-columns: 0.82fr 1.18fr;
+      }
+
+      .small {
+        font-size: 0.48em !important;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+
+      .mathbox {
+        margin: 14px 0;
+        padding: 18px 22px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.78em;
+        font-weight: 800;
+        color: #14345e;
+        text-align: center;
+      }
+
+      .exit-ticket {
+        margin-top: 28px;
+        background: linear-gradient(135deg, rgba(154, 93, 0, 0.08), rgba(21, 125, 184, 0.03));
+        border: 1px solid rgba(154, 93, 0, 0.22);
+        border-left: 7px solid var(--amber);
+        border-radius: 18px;
+        padding: 20px 24px;
+      }
+
+      .exit-ticket h3,
+      .activity h3,
+      .card h3 {
+        margin-top: 0;
+      }
+
+      .activity ol,
+      .activity ul,
+      .card ol,
+      .card ul {
+        margin-top: 0.35em;
+      }
+
+      .activity h3::before {
+        content: 'ACTIVITY';
+        display: block;
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--cyan);
+        margin-bottom: 0.35em;
+      }
+
+      .demo-link,
+      .demo-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 56px;
+        padding: 0 34px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, var(--cyan), var(--blue));
+        color: #fff !important;
+        font-size: 0.64em;
+        font-weight: 800;
+        text-decoration: none;
+        box-shadow: 0 10px 24px rgba(21, 125, 184, 0.18);
+      }
+
+      .demo-link:hover,
+      .demo-btn:hover {
+        filter: brightness(0.96);
+      }
+
+      .media-placeholder {
+        width: 100%;
+        min-height: 260px;
+        border-radius: 22px;
+        border: 1px dashed rgba(21, 125, 184, 0.35);
+        padding: 36px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        color: var(--muted);
+      }
+
+      .media-placeholder b,
+      .media-placeholder strong {
+        color: #14345e;
+      }
+
+      .media-placeholder span,
+      .media-placeholder small {
+        font-size: 0.44em;
+        line-height: 1.55;
+        color: #7a8899;
+      }
+
+      .prompt-note {
+        display: block;
+        margin-top: 0.8em;
+        padding: 14px 16px;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: #fff;
+        font-size: 0.36em;
+        line-height: 1.55;
+        color: #5f7186;
+      }
+
+      .reveal pre code {
+        padding: 16px 18px;
+        border-radius: 16px;
+        line-height: 1.22;
+      }
+
+      .reveal .node code,
+      .reveal p code,
+      .reveal li code {
+        color: #14345e;
+        background: rgba(21, 125, 184, 0.08);
+        padding: 0.06em 0.25em;
+        border-radius: 6px;
+        font-size: 0.88em;
+      }
+
+      .kicker {
+        margin-bottom: 0.45em;
+      }
+
+      .quiz-card {
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 18px 20px;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.56em;
+        line-height: 1.45;
+      }
+
+      .quiz-card strong {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        margin-right: 10px;
+        border-radius: 10px;
+        background: rgba(21, 125, 184, 0.08);
+        color: var(--cyan);
+        font-size: 0.78em;
+      }
+
+      .quiz-answer {
+        margin-top: 18px;
+        padding: 16px 20px;
+        border-radius: 16px;
+        border-left: 6px solid var(--green);
+        background: rgba(30, 138, 100, 0.08);
+        font-size: 0.58em;
+        line-height: 1.55;
+      }
+
+      @media (max-width: 900px) {
+        .two-col,
+        .wide-left,
+        .wide-right,
+        .compare,
+        .state-diagram {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Chapter 4 refactor: resource placeholders and geometry-specific layouts */
+      .reveal h4 {
+        font-size: 0.82em;
+        line-height: 1.24;
+        color: var(--blue);
+        margin: 0.15em 0 0.45em;
+        font-weight: 780;
+      }
+
+      .lead {
+        max-width: 1350px !important;
+      }
+
+      .sublead {
+        font-size: 0.72em !important;
+        line-height: 1.45 !important;
+        color: var(--muted);
+        max-width: 1350px;
+      }
+
+      .title-flow {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-top: 30px;
+      }
+
+      .title-flow .chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5em 0.78em;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.06);
+        color: #14345e;
+        font-size: 0.5em;
+        font-weight: 800;
+      }
+
+      .media-shell.tight {
+        height: 360px;
+      }
+
+      .media-shell.tall {
+        height: 520px;
+      }
+
+      .media-shell .media-placeholder {
+        width: 100%;
+        height: 100%;
+        min-height: unset;
+        border-radius: 22px;
+        border: 1px dashed rgba(21, 125, 184, 0.35);
+        padding: 38px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 10px;
+        color: var(--muted);
+      }
+
+      .asset-id {
+        color: var(--cyan);
+        font-size: 0.42em;
+        font-weight: 900;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .asset-title {
+        color: #14345e;
+        font-size: 0.74em;
+        font-weight: 850;
+        line-height: 1.28;
+      }
+
+      .asset-note {
+        max-width: 920px;
+        color: #7a8899;
+        font-size: 0.46em;
+        line-height: 1.5;
+      }
+
+      .demo-shell {
+        border-radius: 22px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+        padding: 16px;
+      }
+
+      .demo-placeholder {
+        min-height: 440px;
+        border-radius: 20px;
+        border: 1px dashed rgba(30, 138, 100, 0.24);
+        background:
+          radial-gradient(circle at 50% 10%, rgba(30, 138, 100, 0.08), transparent 45%), #eefaf5;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 18px;
+        padding: 22px;
+      }
+
+      .demo-visual,
+      .demo-panel {
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+      }
+
+      .demo-visual {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px;
+      }
+
+      .demo-panel {
+        padding: 22px 24px;
+      }
+
+      .demo-panel h4 {
+        color: var(--green);
+      }
+
+      .formula {
+        margin: 14px 0;
+        padding: 18px 22px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.82em !important;
+        font-weight: 850;
+        color: #14345e;
+        text-align: center;
+        line-height: 1.42 !important;
+      }
+
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .question .q {
+        display: block;
+        color: var(--amber);
+        font-size: 0.68em;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 0.35em;
+      }
+
+      .question {
+        margin-top: 24px;
+        padding: 22px 26px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, rgba(154, 93, 0, 0.08), rgba(21, 125, 184, 0.03));
+        border: 1px solid rgba(154, 93, 0, 0.22);
+        border-left: 7px solid var(--amber);
+      }
+
+      .activity.card {
+        box-shadow: none;
+      }
+
+      .activity.ai.card {
+        background: linear-gradient(135deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.03));
+      }
+
+      .tag-red {
+        color: var(--red) !important;
+      }
+
+      .tag-green {
+        color: var(--green) !important;
+      }
+
+      .tag-amber {
+        color: var(--amber) !important;
+      }
+
+      .tag-blue {
+        color: var(--blue) !important;
+      }
+
+      .right {
+        text-align: right !important;
+      }
+
+      .center {
+        text-align: center !important;
+      }
+
+      .two-col-lean {
+        display: grid;
+        grid-template-columns: 0.9fr 1.1fr;
+        gap: 26px;
+        align-items: center;
+      }
+
+      @media (max-width: 900px) {
+        .summary-grid,
+        .two-col-lean,
+        .demo-placeholder {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Chapter 5 additions: all new pages retain the Chapter 4 design tokens. */
+      .reveal .slides section {
+        box-sizing: border-box;
+      }
+
+      .reveal .slides section:not(.stack) {
+        text-align: left;
+      }
+
+      .reveal .slides section > .eyebrow,
+      .reveal .slides section > h2 {
+        flex-shrink: 0;
+      }
+
+      .reveal .slides section h2 {
+        font-size: 1.43em;
+        line-height: 1.19;
+        margin: 0.06em 0 0.34em;
+      }
+
+      .reveal .slides .lead {
+        max-width: 1350px !important;
+      }
+
+      .reveal .slides .sublead {
+        font-size: 0.67em !important;
+        line-height: 1.4 !important;
+      }
+
+      .reveal .slides .card {
+        padding: 22px 25px;
+      }
+
+      .reveal .slides .card p,
+      .reveal .slides .card li {
+        font-size: 0.61em;
+        line-height: 1.45;
+        margin: 0.12em 0;
+      }
+
+      .reveal .slides .card .mini {
+        font-size: 0.51em;
+        color: var(--muted);
+      }
+
+      .reveal .slides .card h3 {
+        font-size: 0.82em;
+        margin: 0 0 0.3em;
+      }
+
+      .reveal .slides .flow {
+        margin: 15px 0 8px;
+        gap: 9px;
+      }
+
+      .reveal .slides .flow .node {
+        font-size: 0.55em;
+        padding: 15px 18px;
+        min-width: 150px;
+      }
+
+      .reveal .slides .flow .arrow {
+        font-size: 0.75em;
+      }
+
+      .reveal .slides .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+        align-items: stretch;
+      }
+
+      .reveal .slides .three-col {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .reveal .slides .compact-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .reveal .slides .stack-flow {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .reveal .slides .stage {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        padding: 13px 20px;
+        text-align: center;
+        font-size: 0.57em;
+      }
+
+      .reveal .slides .stage strong {
+        display: block;
+        color: var(--cyan);
+      }
+
+      .reveal .slides .formula {
+        background: #eef5fb;
+        border-left: 6px solid var(--blue);
+        border-radius: 15px;
+        padding: 19px 26px;
+        font-size: 0.93em;
+        text-align: center;
+        letter-spacing: 0.02em;
+        margin: 12px 0;
+      }
+
+      .reveal .slides .formula small {
+        display: block;
+        font-size: 0.54em;
+        margin-top: 6px;
+        color: var(--muted);
+        letter-spacing: 0;
+      }
+
+      .reveal .slides .note-strip {
+        background: #f0f6fc;
+        border: 1px solid rgba(21, 125, 184, 0.2);
+        border-radius: 16px;
+        padding: 14px 20px;
+        font-size: 0.59em;
+        line-height: 1.5;
+        margin-top: 15px;
+      }
+
+      .reveal .slides .note-strip.warn {
+        background: #fff8ee;
+        border-color: rgba(154, 93, 0, 0.25);
+      }
+
+      .reveal .slides .note-strip.ok {
+        background: #eef9f4;
+        border-color: rgba(30, 138, 100, 0.23);
+      }
+
+      .reveal .slides .item-list {
+        display: grid;
+        gap: 12px;
+        margin: 12px 0;
+      }
+
+      .reveal .slides .item {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        background: white;
+        border: 1px solid var(--line);
+        padding: 13px 19px;
+        border-radius: 15px;
+        font-size: 0.62em;
+      }
+
+      .reveal .slides .item .number {
+        background: #e9f3fb;
+        color: #176ea7;
+        font-weight: 800;
+        border-radius: 12px;
+        display: inline-flex;
+        width: 44px;
+        height: 44px;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .reveal .slides .item b {
+        color: var(--cyan);
+      }
+
+      .reveal .slides .item span.desc {
+        font-size: 0.85em;
+        color: var(--muted);
+      }
+
+      .reveal .slides .media-placeholder {
+        width: 100%;
+        min-height: 290px;
+        background: repeating-linear-gradient(
+          135deg,
+          #f2f6fb,
+          #f2f6fb 14px,
+          #edf3f9 14px,
+          #edf3f9 28px
+        );
+        border: 2px dashed rgba(21, 125, 184, 0.4);
+        border-radius: 22px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 11px;
+        padding: 26px 30px;
+        margin: 14px auto;
+      }
+
+      .reveal .slides .media-placeholder.compact {
+        min-height: 230px;
+      }
+
+      .reveal .slides .media-placeholder .media-id {
+        background: #dfeef9;
+        border: 1px solid #bedbed;
+        border-radius: 999px;
+        color: #165d8c;
+        font-size: 0.43em;
+        padding: 7px 18px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+      }
+
+      .reveal .slides .media-placeholder .media-title {
+        font-size: 0.89em;
+        font-weight: 780;
+        color: #173b63;
+      }
+
+      .reveal .slides .media-placeholder .media-description {
+        max-width: 1100px;
+        font-size: 0.56em;
+        color: #5e7287;
+        line-height: 1.45;
+      }
+
+      .reveal .slides .media-placeholder.demo {
+        background: linear-gradient(135deg, #eff8fc, #ecf3fc);
+        border-color: #2f89b9;
+      }
+
+      .reveal .slides .media-placeholder.demo .media-id {
+        background: #d5eefa;
+      }
+
+      .reveal .slides .media-placeholder .link-hint {
+        color: #1975ae;
+        font-size: 0.48em;
+        font-weight: 700;
+      }
+
+      .reveal .slides pre {
+        box-shadow: none;
+        margin: 15px auto;
+        width: 100%;
+        background: #172d46;
+        color: #f5f8ff;
+        border-radius: 18px;
+        padding: 20px 24px;
+        border: 1px solid #35506b;
+        font-size: 0.55em;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+
+      .reveal .slides pre code {
+        background: transparent;
+        color: inherit;
+        font-size: 1em;
+        line-height: 1.5;
+        max-height: none;
+        padding: 0;
+      }
+
+      .reveal .slides table {
+        font-size: 0.56em;
+      }
+
+      .reveal .slides th,
+      .reveal .slides td {
+        padding: 0.5em 0.6em;
+      }
+
+      .reveal .slides .question-card {
+        border: 2px solid rgba(47, 100, 200, 0.23);
+        border-left: 8px solid var(--blue);
+        background: #f6f9ff;
+        padding: 20px 24px;
+        border-radius: 18px;
+        font-size: 0.72em;
+        line-height: 1.48;
+      }
+
+      .reveal .slides .question-card .answers {
+        display: grid;
+        gap: 8px;
+        margin-top: 14px;
+        font-size: 0.83em;
+      }
+
+      .reveal .slides .question-card .answers span {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 9px 13px;
+      }
+
+      .reveal .slides .tiny {
+        font-size: 0.51em !important;
+        color: var(--muted);
+        line-height: 1.4 !important;
+      }
+
+      .reveal .slides .summary-list {
+        display: grid;
+        gap: 14px;
+        margin-top: 12px;
+      }
+
+      .reveal .slides .summary-list .item {
+        padding: 14px 19px;
+      }
+
+      .reveal .slides .title-slide .eyebrow {
+        font-size: 0.45em;
+      }
+
+      .reveal .slides .title-slide h1 {
+        font-size: 2.05em;
+      }
+
+      .reveal .slides .title-slide .lead {
+        font-size: 0.87em !important;
+      }
+
+      .reveal .slides .title-flow .chip {
+        font-size: 0.5em;
+      }
+
+      .reveal .slides .activity {
+        padding: 16px 22px;
+        margin-top: 16px;
+      }
+
+      .reveal .slides .activity p {
+        font-size: 0.62em;
+      }
+
+      .reveal .slides .slide-no {
+        right: 6px;
+        top: 0;
+      }
+
+      .reveal .slides section.present > .eyebrow:not(.fragment),
+      .reveal .slides section.active-slide > .eyebrow:not(.fragment) {
+        animation: chapter5Fade 0.3s both;
+      }
+
+      .reveal .slides section.present > h2:not(.fragment),
+      .reveal .slides section.active-slide > h2:not(.fragment) {
+        animation: chapter5Fade 0.45s 0.08s both;
+      }
+
+      @keyframes chapter5Fade {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      .reveal .slides .flow-marker {
+        display: inline-block;
+        font-weight: 800;
+        font-size: 0.8em;
+        color: var(--cyan);
+        padding: 0 8px;
+      }
+
+      .reveal .slides .two-col .media-placeholder {
+        min-height: 240px;
+      }
+
+      .reveal .slides .grid3 .card {
+        padding: 18px 20px;
+      }
+
+      /* Chapter 7 - student-facing real placeholders and portability improvements */
+      .reveal .slides section {
+        box-sizing: border-box;
+      }
+
+      .reveal .slides section h2 {
+        max-width: 1330px;
+      }
+
+      .reveal .slides .asset-shell {
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.055);
+        padding: 0 !important;
+      }
+
+      .reveal .asset-holder {
+        width: 100%;
+        height: 100%;
+        padding: 20px 32px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        background: #f2f6fb;
+        color: #587085;
+        gap: 6px;
+      }
+
+      .reveal .asset-pictogram {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05em;
+        line-height: 1;
+        color: #157db8;
+        opacity: 0.48;
+        margin: 2px 0 8px;
+      }
+
+      .reveal .asset-tag {
+        display: inline-block;
+        border: 1px solid rgba(21, 125, 184, 0.28);
+        background: #eaf4fc;
+        color: #157db8;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.38em;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+
+      .reveal .asset-holder strong {
+        font-size: 0.79em;
+        color: #173856;
+        font-weight: 760;
+        margin: 7px 0 3px;
+      }
+
+      .reveal .asset-holder small {
+        font-size: 0.39em;
+        max-width: 1000px;
+        line-height: 1.42;
+        color: #61758a;
+        margin: 0;
+      }
+
+      .reveal .asset-holder .ph-desc {
+        font-size: 0.49em;
+        color: #415c74;
+        margin: 3px 0 6px;
+      }
+
+      .reveal .asset-holder .ph-legacy {
+        font-size: 0.34em;
+        color: #7b8fa4;
+        max-width: 1160px;
+      }
+
+      .reveal .asset-holder .ph-target {
+        font-size: 0.32em;
+        color: #7b8fa4;
+      }
+
+      .reveal .asset-shell img.media-loaded,
+      .reveal .asset-shell iframe.demo-loaded {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: white;
+        object-fit: contain;
+      }
+
+      .reveal .slides .item-list .item {
+        font-size: 0.66em;
+      }
+
+      .reveal .slides .lesson-list li {
+        margin: 0.25em 0;
+      }
+
+      .reveal .slides .card p {
+        line-height: 1.46;
+      }
+
+      .reveal .slides .mathbox {
+        font-size: 0.78em;
+      }
+
+      .reveal .slides pre {
+        width: 100%;
+        font-size: 0.58em !important;
+        line-height: 1.27 !important;
+        max-height: 620px;
+        overflow: auto;
+      }
+
+      .reveal .slides pre code {
+        font-size: 1em !important;
+        line-height: 1.32;
+        max-height: 610px;
+        overflow: auto;
+      }
+
+      .reveal .slides .two-col .media-shell {
+        margin: 0;
+      }
+
+      .reveal .slides section .two-col .card {
+        padding: 16px 21px;
+      }
+
+      .reveal .slides .asset-shell {
+        max-width: 100%;
+      }
+
+      .reveal .slides .asset-shell .ph-desc {
+        word-break: break-word;
+      }
+
+      .reveal .slides .question-card {
+        margin-top: 15px;
+      }
+
+      .reveal .slides table {
+        max-width: 100%;
+      }
+
+      .reveal .slides .node {
+        min-width: 160px;
+      }
+
+      .reveal .slides .three-col {
+        gap: 18px;
+      }
+
+      .reveal .slides .card {
+        padding: 22px 23px;
+      }
+
+      .reveal .slides .slide-no {
+        right: 8px;
+        top: 6px;
+      }
+
+      /* Avoid logo overlap with title when user adds existing chapter logo. */
+      .reveal .slides section h1,
+      .reveal .slides section h2 {
+        padding-right: 94px;
+      }
+
+      /* Offline Reveal-style presentation fallback (when dist/reveal.js is not present) */
+      body.fallback {
+        margin: 0;
+        overflow: hidden;
+        background: #f7f9fc;
+      }
+
+      body.fallback .reveal {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        width: 100vw;
+        height: 100vh;
+        font-size: 44px !important;
+      }
+
+      body.fallback .reveal .slides {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1600px;
+        height: 900px;
+        transform: translate(-50%, -50%) scale(var(--fallback-scale, 0.7));
+        transform-origin: center center;
+        text-align: left;
+        overflow: hidden;
+        margin: 0;
+      }
+
+      body.fallback .reveal .slides > section {
+        display: none;
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        width: 1600px;
+        height: 900px;
+        box-sizing: border-box;
+        padding: 62px 80px 55px;
+        margin: 0;
+        background: #f7f9fc;
+      }
+
+      body.fallback .reveal .slides > section.is-visible,
+      body.fallback .reveal .slides > section.is-parent-active {
+        display: block;
+      }
+
+      body.fallback .reveal .slides > section.is-parent-active {
+        padding: 0;
+      }
+
+      body.fallback .reveal .slides > section.is-parent-active > section {
+        display: none;
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        width: 1600px;
+        height: 900px;
+        box-sizing: border-box;
+        padding: 62px 80px 55px;
+        margin: 0;
+        background: #f7f9fc;
+      }
+
+      body.fallback .reveal .slides > section.is-parent-active > section.is-visible {
+        display: block;
+      }
+
+      body.fallback .reveal .slides .fragment:not(.visible) {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        transform: translateY(14px);
+      }
+
+      body.fallback .reveal .slides .fragment.visible {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+      }
+
+      body.fallback .reveal .slides .notes {
+        display: none !important;
+      }
+
+      body.fallback .reveal .slides .title-slide {
+        padding-top: 85px;
+      }
+
+      body.fallback .reveal .slides pre code {
+        white-space: pre;
+      }
+
+      .fallback-hud {
+        display: none;
+        position: fixed;
+        right: 17px;
+        bottom: 13px;
+        padding: 8px 14px;
+        z-index: 999;
+        color: #476784;
+        background: rgba(255, 255, 255, 0.88);
+        border: 1px solid #d9e6ef;
+        border-radius: 12px;
+        font:
+          600 13px/1.4 system-ui,
+          sans-serif;
+        box-shadow: 0 3px 12px #d9e6ef;
+      }
+
+      body.fallback .fallback-hud {
+        display: block;
+      }
+
+      .fallback-hud button {
+        border: 0;
+        background: transparent;
+        color: #157db8;
+        cursor: pointer;
+        font: inherit;
+        padding: 0 8px;
+      }
+
+      body.fallback.fallback-print {
+        height: auto;
+        overflow: visible;
+      }
+
+      @media print {
+        body.fallback.fallback-print .reveal,
+        body.fallback.fallback-print .reveal .slides {
+          position: static !important;
+          display: block !important;
+          transform: none !important;
+          width: 1600px !important;
+          height: auto !important;
+          overflow: visible !important;
+        }
+
+        body.fallback.fallback-print .reveal .slides > section {
+          position: static !important;
+          display: block !important;
+          width: 1600px;
+          height: auto !important;
+          padding: 0 !important;
+          overflow: visible !important;
+        }
+
+        body.fallback.fallback-print .reveal .slides > section:not(:has(section)),
+        body.fallback.fallback-print .reveal .slides > section > section {
+          position: relative !important;
+          inset: auto !important;
+          display: block !important;
+          box-sizing: border-box !important;
+          width: 1600px !important;
+          height: 900px !important;
+          padding: 62px 80px 50px !important;
+          page-break-after: always !important;
+          break-after: page !important;
+          overflow: hidden !important;
+          background: #f7f9fc !important;
+        }
+
+        body.fallback.fallback-print .reveal .slides .fragment {
+          opacity: 1 !important;
+          visibility: visible !important;
+          transform: none !important;
+        }
+
+        body.fallback.fallback-print .fallback-hud {
+          display: none !important;
+        }
+
+        @page {
+          size: 16in 9in;
+          margin: 0;
+        }
+      }
+    </style>
+    <link href="../shared/classroom-large.css?v=20261202" rel="stylesheet" />
+    <style>
+      /* 全局标题与文字层级优化：与 Lecture_6_1_2026.html / Lecture_7_1_2026.html 保持一致，消除标题过大与视口压迫感 */
+      .reveal h1 {
+        font-size: 1.65em !important;
+        line-height: 1.15 !important;
+        margin: 0.12em 0 0.28em !important;
+        letter-spacing: -0.02em !important;
+      }
+
+      .reveal h2 {
+        font-size: 1.18em !important;
+        line-height: 1.22 !important;
+        margin: 0.06em 0 0.3em !important;
+        letter-spacing: -0.02em !important;
+        color: #14345e !important;
+      }
+
+      .reveal h3 {
+        font-size: 0.85em !important;
+        line-height: 1.25 !important;
+        margin: 0.12em 0 0.32em !important;
+      }
+
+      .reveal h4 {
+        font-size: 0.7em !important;
+        line-height: 1.28 !important;
+        margin: 0.1em 0 0.28em !important;
+        color: var(--blue) !important;
+      }
+
+      .reveal .lead {
+        font-size: 0.62em !important;
+        line-height: 1.48 !important;
+        color: #475569 !important;
+        margin-bottom: 12px !important;
+        max-width: 1350px !important;
+      }
+
+      .reveal .sublead {
+        font-size: 0.52em !important;
+        line-height: 1.42 !important;
+        color: var(--muted) !important;
+      }
+
+      .reveal .eyebrow {
+        font-size: 0.38em !important;
+        letter-spacing: 0.12em !important;
+        text-transform: uppercase !important;
+        color: var(--cyan) !important;
+        margin-bottom: 0.25em !important;
+      }
+
+      .reveal .quote {
+        font-size: 0.64em !important;
+        line-height: 1.42 !important;
+      }
+
+      /* 代码块与行号视觉增强：与 Lecture_6_x 系列保持一致，大教室投影清晰字号(~32px)、行距1.68、行号分割线 */
+      .reveal pre {
+        width: 100% !important;
+        font-size: 0.72em !important;
+        line-height: 1.68 !important;
+        background: #ffffff !important;
+        border: 1px solid rgba(30, 56, 96, 0.18) !important;
+        border-radius: 18px !important;
+        box-shadow: 0 10px 26px rgba(31, 56, 88, 0.08) !important;
+        margin: 16px auto !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+      }
+
+      .reveal pre code {
+        display: block !important;
+        padding: 18px 24px !important;
+        overflow-x: auto !important;
+        background: #ffffff !important;
+        color: #1e293b !important;
+        font-family:
+          'Fira Code', 'JetBrains Mono', 'SF Mono', 'Consolas', 'Menlo', monospace !important;
+        font-size: 1em !important;
+        line-height: 1.68 !important;
+        tab-size: 2 !important;
+      }
+
+      .reveal pre code table,
+      .reveal pre code table.hljs-ln,
+      .reveal pre code tr,
+      .reveal pre code td,
+      .reveal pre code .hljs-ln-code,
+      .reveal pre code .hljs-ln-numbers,
+      .reveal pre code .hljs-ln-line,
+      .reveal pre code span {
+        font-family: inherit !important;
+        font-size: 1em !important;
+        line-height: 1.68 !important;
+      }
+
+      .reveal pre code table,
+      .reveal pre code table.hljs-ln {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        margin: 0 !important;
+        background: transparent !important;
+      }
+
+      .reveal pre code table.hljs-ln td {
+        border: 0 !important;
+        padding: 2px 0 !important;
+        vertical-align: middle !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+      }
+
+      .reveal pre code table.hljs-ln td.hljs-ln-numbers,
+      .reveal pre code td.hljs-ln-numbers,
+      .reveal pre code .hljs-ln-numbers {
+        width: 42px !important;
+        min-width: 42px !important;
+        padding: 2px 1ch 2px 0 !important;
+        margin-right: 0 !important;
+        color: #94a3b8 !important;
+        font-weight: 600 !important;
+        text-align: right !important;
+        border-right: 2px solid rgba(21, 125, 184, 0.25) !important;
+        user-select: none !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+      }
+
+      .reveal pre code table.hljs-ln td.hljs-ln-code,
+      .reveal pre code td.hljs-ln-code,
+      .reveal pre code .hljs-ln-code {
+        padding: 2px 0 2px 1ch !important;
+        white-space: pre !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+      }
+
+      .reveal pre code tr:hover td {
+        background: rgba(21, 125, 184, 0.05) !important;
+      }
+
+      .card {
+        padding: 16px 20px !important;
+      }
+
+      .card p,
+      .card li {
+        font-size: 0.6em !important;
+        line-height: 1.45 !important;
+      }
+
+      .activity p,
+      .activity li {
+        font-size: 0.6em !important;
+        line-height: 1.45 !important;
+      }
+
+      .question p {
+        font-size: 0.72em !important;
+        line-height: 1.45 !important;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="reveal">
+      <div class="slides">
+        <section id="sec-1">
+          <span class="slide-no">#sec-1</span>
+          <div class="title-slide">
+            <div class="eyebrow">Computer Graphics · Chapter 7 · 04</div>
+            <h1>纹理为什么会模糊、闪烁或重复？</h1>
+            <p class="lead fragment fade-up">纹理环绕、采样、Mipmap与质量控制</p>
+            <div class="title-flow">
+              <span class="chip fragment fade-up">UV环绕模式</span
+              ><span class="chip fragment fade-up">纹理滤波与走样</span
+              ><span class="chip fragment fade-up">Mipmap和质量选择</span>
+            </div>
+            <!--div class="note-strip fragment fade-up">第七章 · 纹理映射 ｜ 40分钟教学单元 ｜ 含高清图解与交互对比实验台</div-->
+          </div>
+          <aside class="notes">
+            第二次课 ·
+            主题二：WebGL2实现与真实感拓展。本课时40分钟，按“问题—预测—原理—图示/交互—迁移—Exit
+            Ticket”教学。所有示意图与Demo均为有说明的占位符。使用方向键翻页，S打开演讲者视图（Reveal可用时）；若未安装Reveal库，页面提供简易离线浏览模式。
+          </aside>
+        </section>
+        <section id="sec-2">
+          <section id="sec-2-1" data-timing="lesson">
+            <span class="slide-no">#sec-2-1</span>
+            <div class="eyebrow">Bridge-in · Aliasing</div>
+            <h2>纹理已经贴上去了，为什么远处还是闪烁？</h2>
+            <p class="lead fragment fade-up">
+              同一张细棋盘纹理：靠近时是清楚方格，远离时可能变成杂乱条纹或摩尔纹。
+            </p>
+            <div
+              class="media-shell fragment fade-up"
+              style="
+                height: 345px !important;
+                background: #ffffff !important;
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6px !important;
+              "
+            >
+              <img
+                src="./images/chap07/ch07-R07-17.png"
+                alt="R07-17 · 纹理近大远小：细棋盘在斜向平面上走样"
+                loading="lazy"
+                style="width: 100%; height: 100%; object-fit: contain"
+              />
+            </div>
+            <aside class="notes">
+              【本组时间建议】Bridge-in · Quality problems：4分钟，含本组2页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-2-2" data-timing="lesson">
+            <span class="slide-no">#sec-2-2</span>
+            <div class="eyebrow">Predict · Sampling</div>
+            <h2>预测：提高纹理分辨率必然消除走样吗？</h2>
+            <div class="question-card fragment fade-up">
+              <div class="q">远处一个屏幕像素覆盖很多纹素时，单纯换更高分辨率贴图会怎样？</div>
+              <div class="answers">
+                <span>A. 一定消除走样</span><span>B. 仍可能走样，需处理多纹素的聚合</span
+                ><span>C. 自动增大屏幕像素数</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">答案B。建立“一个像素覆盖多少纹素”的视角。</div>
+            <aside class="notes">
+              【本组时间建议】Bridge-in · Quality problems：4分钟，含本组2页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-3">
+          <section id="sec-3-1" data-timing="lesson">
+            <span class="slide-no">#sec-3-1</span>
+            <div class="eyebrow">Texture coordinates · [0, 1] → Out of Range</div>
+            <h2>UV坐标为什么会小于 0 或大于 1？</h2>
+            <p class="lead fragment fade-up">
+              标准纹理坐标定义在 [0, 1] 内，但实际渲染中常因平铺或偏移而越界；GPU
+              采样前会先将其折算回 [0, 1]。
+            </p>
+            <div class="two-col" style="margin-top: 12px">
+              <div style="display: flex; flex-direction: column; gap: 16px">
+                <div class="card fragment fade-up">
+                  <h3>从正常 [0, 1] 到越界的常见情况</h3>
+                  <ul>
+                    <li>
+                      <strong>正常区间 [0, 1]：</strong
+                      ><code>(u, v) ∈ [0, 1]</code> 恰好一一对应整张纹理图像。
+                    </li>
+                    <li>
+                      <strong>大于 1（如 0 → 3）：</strong>大面积地面、墙面直接放大顶点
+                      UV，让同一贴图重复平铺。
+                    </li>
+                    <li>
+                      <strong>小于 0 或动态越界：</strong>水流/传送带做 UV 动画偏移（<code
+                        >uv + offset</code
+                      >），或建模展 UV 略微超出边界（如 <code>-0.3</code>、<code>1.2</code>）。
+                    </li>
+                  </ul>
+                </div>
+                <div
+                  class="card fragment fade-up"
+                  style="background: var(--panel2); border-left: 6px solid var(--cyan)"
+                >
+                  <h3>GPU 如何处理越界 UV？</h3>
+                  <p>
+                    调用 <code>texture(sampler, uv)</code> 时，GPU
+                    在读取纹素<strong>之前</strong>，先依据<strong>环绕模式（Wrap）</strong>对
+                    <code>u</code>、<code>v</code> 各自独立映射回
+                    <code>[0, 1]</code>，再进行后续采样滤波。
+                  </p>
+                </div>
+              </div>
+              <div
+                class="card fragment fade-up"
+                style="
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: center;
+                  padding: 14px 18px;
+                "
+              >
+                <svg
+                  viewBox="0 0 640 430"
+                  width="100%"
+                  height="100%"
+                  style="max-height: 410px; display: block"
+                  aria-label="UV坐标正常范围[0,1]与小于0、大于1越界映射示意图"
+                >
+                  <defs>
+                    <marker
+                      id="uv-arrow-axis"
+                      viewBox="0 0 10 10"
+                      refX="8"
+                      refY="5"
+                      markerWidth="6"
+                      markerHeight="6"
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#5f7186" />
+                    </marker>
+                    <marker
+                      id="uv-arrow-red"
+                      viewBox="0 0 10 10"
+                      refX="8"
+                      refY="5"
+                      markerWidth="6"
+                      markerHeight="6"
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c74b5a" />
+                    </marker>
+                    <marker
+                      id="uv-arrow-blue"
+                      viewBox="0 0 10 10"
+                      refX="8"
+                      refY="5"
+                      markerWidth="6"
+                      markerHeight="6"
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2f64c8" />
+                    </marker>
+                  </defs>
+
+                  <!-- 越界区域背景 -->
+                  <rect
+                    x="44"
+                    y="34"
+                    width="176"
+                    height="332"
+                    rx="6"
+                    fill="rgba(199, 75, 90, 0.06)"
+                  />
+                  <rect
+                    x="380"
+                    y="34"
+                    width="216"
+                    height="332"
+                    rx="6"
+                    fill="rgba(47, 100, 200, 0.06)"
+                  />
+                  <rect x="220" y="34" width="160" height="102" fill="rgba(154, 93, 0, 0.05)" />
+                  <rect x="220" y="296" width="160" height="70" fill="rgba(154, 93, 0, 0.05)" />
+
+                  <!-- 虚线辅助网格 (u=-1, 1, 2; v=1, 2) -->
+                  <line
+                    x1="60"
+                    y1="34"
+                    x2="60"
+                    y2="366"
+                    stroke="rgba(30,56,96,0.16)"
+                    stroke-dasharray="5 5"
+                  />
+                  <line
+                    x1="380"
+                    y1="34"
+                    x2="380"
+                    y2="366"
+                    stroke="rgba(30,56,96,0.22)"
+                    stroke-dasharray="5 5"
+                  />
+                  <line
+                    x1="540"
+                    y1="34"
+                    x2="540"
+                    y2="366"
+                    stroke="rgba(30,56,96,0.16)"
+                    stroke-dasharray="5 5"
+                  />
+                  <line
+                    x1="44"
+                    y1="136"
+                    x2="596"
+                    y2="136"
+                    stroke="rgba(30,56,96,0.22)"
+                    stroke-dasharray="5 5"
+                  />
+
+                  <!-- 正常 [0, 1] × [0, 1] 纹理区域 -->
+                  <rect
+                    x="220"
+                    y="136"
+                    width="160"
+                    height="160"
+                    rx="4"
+                    fill="#e6f4fa"
+                    stroke="#157db8"
+                    stroke-width="2.5"
+                  />
+                  <!-- 纹理内部示意棋盘/图案 -->
+                  <rect
+                    x="236"
+                    y="152"
+                    width="58"
+                    height="58"
+                    rx="4"
+                    fill="rgba(21,125,184,0.22)"
+                  />
+                  <rect
+                    x="306"
+                    y="222"
+                    width="58"
+                    height="58"
+                    rx="4"
+                    fill="rgba(21,125,184,0.22)"
+                  />
+                  <circle
+                    cx="335"
+                    cy="181"
+                    r="22"
+                    fill="rgba(30,138,100,0.25)"
+                    stroke="#1e8a64"
+                    stroke-width="1.5"
+                  />
+                  <text
+                    x="300"
+                    y="212"
+                    text-anchor="middle"
+                    font-size="15"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    正常纹理空间
+                  </text>
+                  <text
+                    x="300"
+                    y="232"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="700"
+                    fill="#157db8"
+                  >
+                    u, v ∈ [0, 1]
+                  </text>
+
+                  <!-- 坐标轴 U 与 V -->
+                  <line
+                    x1="36"
+                    y1="296"
+                    x2="612"
+                    y2="296"
+                    stroke="#5f7186"
+                    stroke-width="2"
+                    marker-end="url(#uv-arrow-axis)"
+                  />
+                  <line
+                    x1="220"
+                    y1="378"
+                    x2="220"
+                    y2="22"
+                    stroke="#5f7186"
+                    stroke-width="2"
+                    marker-end="url(#uv-arrow-axis)"
+                  />
+                  <text x="618" y="301" font-size="15" font-weight="700" fill="#203044">U</text>
+                  <text x="228" y="26" font-size="15" font-weight="700" fill="#203044">V</text>
+
+                  <!-- 刻度标签 -->
+                  <text
+                    x="60"
+                    y="316"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="600"
+                    fill="#5f7186"
+                  >
+                    -1
+                  </text>
+                  <text
+                    x="208"
+                    y="316"
+                    text-anchor="end"
+                    font-size="13"
+                    font-weight="700"
+                    fill="#203044"
+                  >
+                    0
+                  </text>
+                  <text
+                    x="380"
+                    y="316"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="700"
+                    fill="#203044"
+                  >
+                    1
+                  </text>
+                  <text
+                    x="540"
+                    y="316"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="600"
+                    fill="#5f7186"
+                  >
+                    2
+                  </text>
+                  <text
+                    x="208"
+                    y="141"
+                    text-anchor="end"
+                    font-size="13"
+                    font-weight="700"
+                    fill="#203044"
+                  >
+                    1
+                  </text>
+
+                  <!-- 区域说明文字 -->
+                  <text
+                    x="132"
+                    y="60"
+                    text-anchor="middle"
+                    font-size="14"
+                    font-weight="700"
+                    fill="#c74b5a"
+                  >
+                    u &lt; 0（负向越界）
+                  </text>
+                  <text x="132" y="80" text-anchor="middle" font-size="12" fill="#5f7186">
+                    如 UV 偏移 / 展开超出
+                  </text>
+
+                  <text
+                    x="488"
+                    y="60"
+                    text-anchor="middle"
+                    font-size="14"
+                    font-weight="700"
+                    fill="#2f64c8"
+                  >
+                    u &gt; 1（正向越界）
+                  </text>
+                  <text x="488" y="80" text-anchor="middle" font-size="12" fill="#5f7186">
+                    如平铺放大 / 动画递增
+                  </text>
+
+                  <text
+                    x="300"
+                    y="60"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="700"
+                    fill="#9a5d00"
+                  >
+                    v &gt; 1 越界
+                  </text>
+                  <text
+                    x="300"
+                    y="352"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="700"
+                    fill="#9a5d00"
+                  >
+                    v &lt; 0 越界
+                  </text>
+
+                  <!-- 越界采样点 P1 (u = -0.45, v = 0.4) -> 折算回 [0,1] -->
+                  <circle cx="148" cy="232" r="6" fill="#c74b5a" />
+                  <text
+                    x="148"
+                    y="254"
+                    text-anchor="middle"
+                    font-size="12"
+                    font-weight="700"
+                    fill="#c74b5a"
+                  >
+                    (-0.45, 0.4)
+                  </text>
+                  <path
+                    d="M 152 224 Q 190 190 250 226"
+                    fill="none"
+                    stroke="#c74b5a"
+                    stroke-width="2"
+                    stroke-dasharray="4 3"
+                    marker-end="url(#uv-arrow-red)"
+                  />
+
+                  <!-- 越界采样点 P2 (u = 1.45, v = 0.65) -> 折算回 [0,1] -->
+                  <circle cx="452" cy="192" r="6" fill="#2f64c8" />
+                  <text
+                    x="452"
+                    y="214"
+                    text-anchor="middle"
+                    font-size="12"
+                    font-weight="700"
+                    fill="#2f64c8"
+                  >
+                    (1.45, 0.65)
+                  </text>
+                  <path
+                    d="M 446 184 Q 395 142 332 182"
+                    fill="none"
+                    stroke="#2f64c8"
+                    stroke-width="2"
+                    stroke-dasharray="4 3"
+                    marker-end="url(#uv-arrow-blue)"
+                  />
+
+                  <!-- 底部图例总结框 -->
+                  <rect
+                    x="60"
+                    y="384"
+                    width="520"
+                    height="36"
+                    rx="10"
+                    fill="#f2f6fb"
+                    stroke="rgba(30,56,96,0.14)"
+                  />
+                  <text
+                    x="320"
+                    y="407"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    GPU 环绕映射（Wrap）：先将 u &lt; 0 或 u &gt; 1 折算回 [0, 1]，再读取纹素
+                  </text>
+                </svg>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              过渡：明确“为何越界”与“采样前先映射”后，下一页看 GPU 提供的三种核心环绕模式。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Wrap · Coordinate out of
+              range：8分钟，含本组5页；本课时合计40分钟。本页承接标准 [0,1] 纹理坐标，说明平铺、UV
+              动画偏移或模型边界微调会导致 UV 小于 0 或大于 1，并引出 GPU
+              在采样前先通过环绕模式将其折算回 [0,1] 的机制。
+            </aside>
+          </section>
+          <section id="sec-3-2" data-timing="lesson">
+            <span class="slide-no">#sec-3-2</span>
+            <div class="eyebrow">Texture wrapping · Definitions</div>
+            <h2>UV可能超过0到1：GPU如何解释？</h2>
+            <p class="lead fragment fade-up">当UV超出[0,1]，环绕模式决定用什么位置采样纹理。</p>
+            <table class="fragment fade-up">
+              <thead>
+                <tr>
+                  <th>模式（GL常量）</th>
+                  <th>典型效果</th>
+                  <th>关键词 / 标准支持</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>REPEAT</td>
+                  <td>重复整个图案</td>
+                  <td>周期回绕（OpenGL / WebGL2 默认）</td>
+                </tr>
+                <tr>
+                  <td>MIRRORED_REPEAT</td>
+                  <td>相邻周期镜像翻转</td>
+                  <td>镜像重复（OpenGL / WebGL2）</td>
+                </tr>
+                <tr>
+                  <td>CLAMP_TO_EDGE</td>
+                  <td>固定使用纹理边缘</td>
+                  <td>边缘夹取（OpenGL / WebGL2）</td>
+                </tr>
+                <tr>
+                  <td>CLAMP_TO_BORDER</td>
+                  <td>超出部分使用设定的边界颜色</td>
+                  <td>边界填充（桌面 OpenGL 标准；WebGL2 核心不含）</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="note-strip fragment fade-up">
+              边界模式属于“坐标如何处理”，不是“如何混合纹素颜色”；桌面 OpenGL 另支持
+              <code>CLAMP_TO_BORDER</code>，WebGL2 核心提供前三种。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Wrap · Coordinate out of range：8分钟，含本组5页；本课时合计40分钟。
+              【OpenGL 与 WebGL2 标准对照】 1. 原表中的 REPEAT、MIRRORED_REPEAT、CLAMP_TO_EDGE
+              均完全符合 OpenGL（GL_REPEAT 等）与 WebGL2 标准。 2. 桌面 OpenGL 标准中还包含
+              GL_CLAMP_TO_BORDER（超出 [0,1] 时采样 GL_TEXTURE_BORDER_COLOR
+              设定的纯色边界，常用于阴影贴图或贴花），而 WebGL2 / OpenGL ES 3.0
+              核心规范仅原生支持前三种。
+            </aside>
+          </section>
+          <section id="sec-3-3" data-timing="lesson">
+            <span class="slide-no">#sec-3-3</span>
+            <div class="eyebrow">Wrap S / Wrap T</div>
+            <h2>一图理解三种环绕模式</h2>
+            <div
+              class="media-shell fragment fade-up"
+              style="
+                height: 345px !important;
+                background: #ffffff !important;
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6px !important;
+              "
+            >
+              <img
+                src="./images/chap07/ch07-R07-18.png"
+                alt="R07-18 · REPEAT、MIRRORED_REPEAT、CLAMP_TO_EDGE对比"
+                loading="lazy"
+                style="width: 100%; height: 100%; object-fit: contain"
+              />
+            </div>
+            <aside class="notes">
+              【本组时间建议】Wrap · Coordinate out of range：8分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-3-4" data-timing="lesson">
+            <span class="slide-no">#sec-3-4</span>
+            <div class="eyebrow">GLSL pipeline · State</div>
+            <h2>WebGL2如何设置环绕模式？</h2>
+            <pre
+              class="fragment fade-up"
+            ><code class="language-javascript" data-trim="" data-line-numbers="">gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texParameteri(gl.TEXTURE_2D,
+  gl.TEXTURE_WRAP_S, gl.REPEAT);
+gl.texParameteri(gl.TEXTURE_2D,
+  gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);</code></pre>
+            <div class="note-strip fragment fade-up">
+              <strong>S 与 T 的区别：</strong>WebGL/OpenGL 中纹理坐标轴命名为
+              <code>(s, t)</code>（对应常用的 <code>(u, v)</code>）。<code>TEXTURE_WRAP_S</code>
+              控制<strong>水平方向（S / U 轴）</strong>的越界处理，<code>TEXTURE_WRAP_T</code>
+              控制<strong>垂直方向（T / V 轴）</strong
+              >的越界处理；两者可独立设置，且设置前须先绑定纹理。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Wrap · Coordinate out of range：8分钟，含本组5页；本课时合计40分钟。
+              【S/T 与 U/V 补充说明】 1. 命名来源：OpenGL/WebGL 规范用 (s, t, r)
+              表示纹理坐标轴（对应 2D 纹理的横轴 s 与纵轴 t），等价于建模/着色器中常用的 (u, v)，即
+              S ↔ U（水平方向）、T ↔ V（垂直方向）。 2. 两者区别：TEXTURE_WRAP_S 仅管水平方向超出
+              [0,1] 时的环绕方式；TEXTURE_WRAP_T 仅管垂直方向超出 [0,1] 时的环绕方式。 3.
+              独立设置意义：如本页代码，可实现“横向无限重复平铺（S=REPEAT）、纵向边缘拉伸或封顶（T=CLAMP_TO_EDGE）”的效果（例如围墙、地平线贴图）。
+            </aside>
+          </section>
+          <section id="sec-3-5" data-timing="lesson">
+            <span class="slide-no">#sec-3-5</span>
+            <div class="eyebrow">Wrap × Transform</div>
+            <h2>纹理坐标加倍，为什么不一定会重复？</h2>
+            <div class="question-card fragment fade-up">
+              <div class="q">
+                若uv由(0..1)变成(0..2)，纹理却只在边缘拉成一条色带，最可能设定是什么？
+              </div>
+              <div class="answers">
+                <span>A. CLAMP_TO_EDGE</span><span>B. REPEAT</span><span>C. 改了MVP矩阵</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">答案A；把UV变换和纹理环绕组合起来思考。</div>
+            <aside class="notes">
+              【本组时间建议】Wrap · Coordinate out of range：8分钟，含本组5页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-4">
+          <section id="sec-4-1" data-timing="lesson">
+            <span class="slide-no">#sec-4-1</span>
+            <div class="eyebrow">Point sampling · Why</div>
+            <h2>一个采样点可能不在任何纹素中心</h2>
+            <div
+              class="media-shell fragment fade-up"
+              style="
+                height: 335px !important;
+                background: #ffffff !important;
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6px !important;
+              "
+            >
+              <img
+                src="./images/chap07/ch07-R07-19.png"
+                alt="R07-19 · 最近邻采样与双线性滤波的机制"
+                loading="lazy"
+                style="width: 100%; height: 100%; object-fit: contain"
+              />
+            </div>
+            <aside class="notes">
+              【本组时间建议】Sampling · Nearest / Linear：9分钟，含本组7页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-4-2" data-timing="lesson">
+            <span class="slide-no">#sec-4-2</span>
+            <div class="eyebrow">Point Sampling · Nearest Neighbor</div>
+            <h2>最近邻采样：直接选取最近纹素的颜色</h2>
+            <p class="lead fragment fade-up">
+              将归一化坐标 (u, v)
+              映射到纹素网格后，不混合邻域颜色，直接取距离采样点最近的单个纹素中心值。
+            </p>
+            <div class="two-col" style="margin-top: 12px">
+              <div style="display: flex; flex-direction: column; gap: 16px">
+                <div class="card fragment fade-up">
+                  <h3>数学映射与计算过程</h3>
+                  <ul>
+                    <li>
+                      <strong>连续纹素坐标：</strong>设纹理宽高为 <code>W × H</code>，则连续坐标为
+                      <code>x = u·W − 0.5</code>，<code>y = v·H − 0.5</code>。
+                    </li>
+                    <li>
+                      <strong>最近取整定位：</strong><code>i = round(x)</code>，<code
+                        >j = round(y)</code
+                      >（即直接落入对应纹素方格 <code>⌊u·W⌋, ⌊v·H⌋</code>）。
+                    </li>
+                    <li>
+                      <strong>采样输出：</strong>直接返回单个纹素 <code>T[i, j]</code>，每个片元仅需
+                      <strong>1 次</strong>纹理读取。
+                    </li>
+                  </ul>
+                </div>
+                <div
+                  class="card fragment fade-up"
+                  style="background: var(--panel2); border-left: 6px solid var(--cyan)"
+                >
+                  <h3>特点与视觉表现</h3>
+                  <p>
+                    <strong>优点：</strong
+                    >计算开销极小，保留锐利像素边界（适合像素艺术、数据索引贴图）。<br /><strong
+                      >缺点：</strong
+                    >放大时呈明显<strong>马赛克方块</strong>；相机移动时边缘易跳变闪烁。
+                  </p>
+                </div>
+              </div>
+              <div
+                class="card fragment fade-up"
+                style="
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: center;
+                  padding: 14px 18px;
+                "
+              >
+                <svg
+                  viewBox="0 0 600 410"
+                  width="100%"
+                  height="100%"
+                  style="max-height: 400px; display: block"
+                  aria-label="最近邻采样原理示意图"
+                >
+                  <defs>
+                    <marker
+                      id="nn-arrow"
+                      viewBox="0 0 10 10"
+                      refX="8"
+                      refY="5"
+                      markerWidth="6"
+                      markerHeight="6"
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#157db8" />
+                    </marker>
+                  </defs>
+                  <!-- 2x2 纹素网格方格 -->
+                  <!-- 左上 (选中) -->
+                  <rect
+                    x="110"
+                    y="34"
+                    width="180"
+                    height="145"
+                    fill="#e6f4fa"
+                    stroke="#157db8"
+                    stroke-width="3"
+                    rx="4"
+                  />
+                  <!-- 右上 -->
+                  <rect
+                    x="290"
+                    y="34"
+                    width="180"
+                    height="145"
+                    fill="rgba(154, 93, 0, 0.08)"
+                    stroke="rgba(30,56,96,0.22)"
+                    stroke-width="1.5"
+                    rx="4"
+                  />
+                  <!-- 左下 -->
+                  <rect
+                    x="110"
+                    y="179"
+                    width="180"
+                    height="145"
+                    fill="rgba(30, 138, 100, 0.08)"
+                    stroke="rgba(30,56,96,0.22)"
+                    stroke-width="1.5"
+                    rx="4"
+                  />
+                  <!-- 右下 -->
+                  <rect
+                    x="290"
+                    y="179"
+                    width="180"
+                    height="145"
+                    fill="rgba(47, 100, 200, 0.08)"
+                    stroke="rgba(30,56,96,0.22)"
+                    stroke-width="1.5"
+                    rx="4"
+                  />
+
+                  <!-- 四个纹素中心 -->
+                  <circle cx="200" cy="106" r="7" fill="#157db8" />
+                  <text
+                    x="200"
+                    y="88"
+                    text-anchor="middle"
+                    font-size="14"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    T[i, j+1]（最近）
+                  </text>
+
+                  <circle cx="380" cy="106" r="6" fill="#9a5d00" />
+                  <text
+                    x="380"
+                    y="88"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="600"
+                    fill="#9a5d00"
+                  >
+                    T[i+1, j+1]
+                  </text>
+
+                  <circle cx="200" cy="251" r="6" fill="#1e8a64" />
+                  <text
+                    x="200"
+                    y="276"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="600"
+                    fill="#1e8a64"
+                  >
+                    T[i, j]
+                  </text>
+
+                  <circle cx="380" cy="251" r="6" fill="#2f64c8" />
+                  <text
+                    x="380"
+                    y="276"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="600"
+                    fill="#2f64c8"
+                  >
+                    T[i+1, j]
+                  </text>
+
+                  <!-- 距离虚线 -->
+                  <line
+                    x1="252"
+                    y1="146"
+                    x2="380"
+                    y2="106"
+                    stroke="rgba(154,93,0,0.4)"
+                    stroke-width="1.5"
+                    stroke-dasharray="4 4"
+                  />
+                  <line
+                    x1="252"
+                    y1="146"
+                    x2="200"
+                    y2="251"
+                    stroke="rgba(30,138,100,0.4)"
+                    stroke-width="1.5"
+                    stroke-dasharray="4 4"
+                  />
+                  <line
+                    x1="252"
+                    y1="146"
+                    x2="380"
+                    y2="251"
+                    stroke="rgba(47,100,200,0.35)"
+                    stroke-width="1.5"
+                    stroke-dasharray="4 4"
+                  />
+                  <!-- 最短距离连线 -->
+                  <line
+                    x1="252"
+                    y1="146"
+                    x2="206"
+                    y2="111"
+                    stroke="#157db8"
+                    stroke-width="2.5"
+                    marker-end="url(#nn-arrow)"
+                  />
+                  <text x="242" y="122" font-size="12" font-weight="700" fill="#157db8">d_min</text>
+
+                  <!-- 采样点 P -->
+                  <circle
+                    cx="252"
+                    cy="146"
+                    r="7"
+                    fill="#c74b5a"
+                    stroke="#ffffff"
+                    stroke-width="2"
+                  />
+                  <text x="266" y="164" font-size="13" font-weight="700" fill="#c74b5a">
+                    采样点 P(u, v)
+                  </text>
+
+                  <!-- 底部图例 -->
+                  <rect
+                    x="40"
+                    y="346"
+                    width="520"
+                    height="44"
+                    rx="10"
+                    fill="#f2f6fb"
+                    stroke="rgba(30,56,96,0.14)"
+                  />
+                  <text
+                    x="300"
+                    y="373"
+                    text-anchor="middle"
+                    font-size="13.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    输出颜色 = T[i, j+1]（整格恒定不变，跨越中线才发生阶跃）
+                  </text>
+                </svg>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              核心特征：最近邻是分段常数（阶跃函数），因此放大时会出现明显的块状锯齿。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Sampling · Nearest /
+              Linear：9分钟，含本组7页；本课时合计40分钟。本页讲解最近邻采样的数学映射
+              round(u*W-0.5) 与 Voronoi 网格划分原理，强调单次采样与块状阶跃特性。
+            </aside>
+          </section>
+          <section id="sec-4-3" data-timing="lesson">
+            <span class="slide-no">#sec-4-3</span>
+            <div class="eyebrow">Linear Filtering · Bilinear Interpolation</div>
+            <h2>双线性插值：四邻纹素的两次线性混合</h2>
+            <p class="lead fragment fade-up">
+              采样点通常落在四个相邻纹素中心之间；GPU 先沿 U 方向插值两次，再沿 V 方向插值一次。
+            </p>
+            <div class="two-col" style="margin-top: 12px">
+              <div style="display: flex; flex-direction: column; gap: 14px">
+                <div class="card fragment fade-up">
+                  <h3>三步线性插值公式</h3>
+                  <ul>
+                    <li>
+                      <strong>定位基准与小数偏移：</strong><code>i = ⌊u·W − 0.5⌋</code>，<code
+                        >j = ⌊v·H − 0.5⌋</code
+                      >；<br />偏移权重 <code>s = (u·W − 0.5) − i</code>，<code
+                        >t = (v·H − 0.5) − j</code
+                      >，<code>s, t ∈ [0, 1]</code>。
+                    </li>
+                    <li>
+                      <strong>① 水平（U方向）两次插值：</strong><br /><code
+                        >C<sub>bottom</sub> = (1−s)·C<sub>00</sub> + s·C<sub>10</sub></code
+                      ><br /><code>C<sub>top</sub> = (1−s)·C<sub>01</sub> + s·C<sub>11</sub></code>
+                    </li>
+                    <li>
+                      <strong>② 垂直（V方向）一次插值：</strong><br /><code
+                        >C = (1−t)·C<sub>bottom</sub> + t·C<sub>top</sub></code
+                      >
+                    </li>
+                  </ul>
+                </div>
+                <div
+                  class="card fragment fade-up"
+                  style="background: var(--panel2); border-left: 6px solid var(--blue)"
+                >
+                  <h3>等价加权与代价</h3>
+                  <p>
+                    等价于对 2×2 四邻纹素按面积对角权重求和（如 <code>C<sub>00</sub></code> 权重为
+                    <code>(1−s)(1−t)</code>）；需读取
+                    <strong>4 个纹素</strong>，色彩连续平滑但放大时略显模糊。
+                  </p>
+                </div>
+              </div>
+              <div
+                class="card fragment fade-up"
+                style="
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: center;
+                  padding: 14px 18px;
+                "
+              >
+                <svg
+                  viewBox="0 0 600 410"
+                  width="100%"
+                  height="100%"
+                  style="max-height: 400px; display: block"
+                  aria-label="双线性插值原理示意图"
+                >
+                  <!-- 2x2 中心连线矩形 -->
+                  <rect
+                    x="140"
+                    y="72"
+                    width="280"
+                    height="210"
+                    fill="rgba(21,125,184,0.06)"
+                    stroke="rgba(30,56,96,0.28)"
+                    stroke-width="2"
+                    stroke-dasharray="6 4"
+                  />
+
+                  <!-- 水平插值线 (top 和 bottom) -->
+                  <line x1="140" y1="72" x2="420" y2="72" stroke="#157db8" stroke-width="3" />
+                  <line x1="140" y1="282" x2="420" y2="282" stroke="#157db8" stroke-width="3" />
+
+                  <!-- 垂直插值线 (过 s 位置 x=322) -->
+                  <line x1="322" y1="72" x2="322" y2="282" stroke="#2f64c8" stroke-width="3" />
+
+                  <!-- 四个角纹素中心 -->
+                  <circle cx="140" cy="72" r="8" fill="#14345e" />
+                  <text
+                    x="128"
+                    y="54"
+                    text-anchor="end"
+                    font-size="14"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    C₀₁ (i, j+1)
+                  </text>
+
+                  <circle cx="420" cy="72" r="8" fill="#14345e" />
+                  <text
+                    x="432"
+                    y="54"
+                    text-anchor="start"
+                    font-size="14"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    C₁₁ (i+1, j+1)
+                  </text>
+
+                  <circle cx="140" cy="282" r="8" fill="#14345e" />
+                  <text
+                    x="128"
+                    y="308"
+                    text-anchor="end"
+                    font-size="14"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    C₀₀ (i, j)
+                  </text>
+
+                  <circle cx="420" cy="282" r="8" fill="#14345e" />
+                  <text
+                    x="432"
+                    y="308"
+                    text-anchor="start"
+                    font-size="14"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    C₁₀ (i+1, j)
+                  </text>
+
+                  <!-- 水平比例 s 与 1-s 标注 -->
+                  <text
+                    x="231"
+                    y="268"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="700"
+                    fill="#157db8"
+                  >
+                    s ≈ 0.65
+                  </text>
+                  <text
+                    x="371"
+                    y="268"
+                    text-anchor="middle"
+                    font-size="13"
+                    font-weight="600"
+                    fill="#5f7186"
+                  >
+                    1−s
+                  </text>
+
+                  <!-- 垂直比例 t 与 1-t 标注 -->
+                  <text x="334" y="220" font-size="13" font-weight="700" fill="#2f64c8">
+                    t ≈ 0.60
+                  </text>
+                  <text x="334" y="120" font-size="13" font-weight="600" fill="#5f7186">1−t</text>
+
+                  <!-- 中间点 C_top 和 C_bottom -->
+                  <circle cx="322" cy="72" r="7" fill="#157db8" stroke="#ffffff" stroke-width="2" />
+                  <text
+                    x="322"
+                    y="48"
+                    text-anchor="middle"
+                    font-size="13.5"
+                    font-weight="700"
+                    fill="#157db8"
+                  >
+                    ① C_top
+                  </text>
+
+                  <circle
+                    cx="322"
+                    cy="282"
+                    r="7"
+                    fill="#157db8"
+                    stroke="#ffffff"
+                    stroke-width="2"
+                  />
+                  <text
+                    x="322"
+                    y="310"
+                    text-anchor="middle"
+                    font-size="13.5"
+                    font-weight="700"
+                    fill="#157db8"
+                  >
+                    ① C_bottom
+                  </text>
+
+                  <!-- 最终采样点 P -->
+                  <circle
+                    cx="322"
+                    cy="156"
+                    r="9"
+                    fill="#c74b5a"
+                    stroke="#ffffff"
+                    stroke-width="2.5"
+                  />
+                  <text
+                    x="306"
+                    y="160"
+                    text-anchor="end"
+                    font-size="14"
+                    font-weight="700"
+                    fill="#c74b5a"
+                  >
+                    ② 最终点 P
+                  </text>
+
+                  <!-- 底部总结 -->
+                  <rect
+                    x="40"
+                    y="346"
+                    width="520"
+                    height="44"
+                    rx="10"
+                    fill="#f2f6fb"
+                    stroke="rgba(30,56,96,0.14)"
+                  />
+                  <text
+                    x="300"
+                    y="373"
+                    text-anchor="middle"
+                    font-size="13.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    共 3 次线性插值（2 次水平 + 1 次垂直），颜色随 UV 连续平滑过渡
+                  </text>
+                </svg>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              核心特征：双线性插值消除了块状阶跃，但当远距离缩小时（1 像素覆盖多于 2×2
+              纹素）仍会走样。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Sampling · Nearest /
+              Linear：9分钟，含本组7页；本课时合计40分钟。本页推导双线性插值的两步水平与一步垂直
+              lerp 公式，并说明其等价于 2×2 面积权重求和，以及为何无法单独解决纹理缩小走样。
+            </aside>
+          </section>
+          <section id="sec-4-4" data-timing="lesson">
+            <span class="slide-no">#sec-4-4</span>
+            <div class="eyebrow">Magnification · Two modes</div>
+            <h2>Nearest与Linear：放大时区别最明显</h2>
+            <div
+              class="media-shell fragment fade-up"
+              style="
+                height: 325px !important;
+                background: #ffffff !important;
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6px !important;
+              "
+            >
+              <img
+                src="./images/chap07/ch07-R07-20.png"
+                alt="R07-20 · 一张8×8像素画放大比较：NEAREST与LINEAR"
+                loading="lazy"
+                style="width: 100%; height: 100%; object-fit: contain"
+              />
+            </div>
+            <aside class="notes">
+              【本组时间建议】Sampling · Nearest / Linear：9分钟，含本组7页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-4-5" data-timing="lesson">
+            <span class="slide-no">#sec-4-5</span>
+            <div class="eyebrow">Choose by purpose</div>
+            <h2>最近邻与线性滤波，并没有放之四海皆准的优劣</h2>
+            <div class="three-col">
+              <div class="card fragment fade-up">
+                <h3>像素艺术</h3>
+                <p>放大时NEAREST往往更符合设计风格。</p>
+              </div>
+              <div class="card fragment fade-up">
+                <h3>摄影/连续图像</h3>
+                <p>放大时LINEAR通常更平滑。</p>
+              </div>
+              <div class="card fragment fade-up">
+                <h3>远距离高频纹理</h3>
+                <p>仅在原始贴图上选LINEAR仍可能严重走样。</p>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              图像是否清晰、平滑、是否走样要区分三个评价维度。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Sampling · Nearest / Linear：9分钟，含本组7页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-4-6" data-timing="lesson">
+            <span class="slide-no">#sec-4-6</span>
+            <div class="eyebrow">Min vs Mag</div>
+            <h2>纹理放大与纹理缩小，为什么需分开设置？</h2>
+            <pre
+              class="fragment fade-up"
+            ><code class="language-javascript" data-trim="" data-line-numbers="">gl.texParameteri(gl.TEXTURE_2D,
+  gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,
+  gl.TEXTURE_MIN_FILTER, gl.NEAREST);</code></pre>
+            <div class="note-strip fragment fade-up">
+              MAG只允许NEAREST/LINEAR；MIN可以选择更多含Mipmap的选项。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Sampling · Nearest / Linear：9分钟，含本组7页；本课时合计40分钟。
+              【gl.texParameteri 参数详解】 函数签名：gl.texParameteri(target, pname, param) 1.
+              函数名与前提：末尾的 i 表示传入整型枚举常量（integer）。调用前必须先执行
+              gl.bindTexture(gl.TEXTURE_2D, tex)，参数会持久化保存在该纹理对象状态中。 2. 第1参数
+              target（纹理目标）：gl.TEXTURE_2D 表示设置当前绑定的二维纹理（WebGL2 还支持
+              TEXTURE_3D、TEXTURE_2D_ARRAY、TEXTURE_CUBE_MAP）。 3. 第2参数 pname（过滤类型）： -
+              gl.TEXTURE_MAG_FILTER（放大过滤）：当贴图被拉大、1
+              个纹素覆盖多个屏幕像素时触发。此时只采样 Level 0 原图，因此合法值仅有 gl.NEAREST 和
+              gl.LINEAR（设 Mipmap 会报 INVALID_ENUM 错误）。 -
+              gl.TEXTURE_MIN_FILTER（缩小过滤）：当贴图被缩小、多个纹素落入 1 个屏幕像素时触发。除
+              gl.NEAREST / gl.LINEAR 外，还可选 4 种 Mipmap 组合模式（见下节）。 4. 第3参数
+              param（采样方式）： - gl.NEAREST：最近邻采样，保留锐利像素块，适合像素画或数据图。 -
+              gl.LINEAR：双线性插值，取 2×2 四邻纹素加权平滑，适合照片与连续表面。 5.
+              常见避坑：WebGL2 默认 MIN_FILTER 为 NEAREST_MIPMAP_LINEAR。若未调用
+              generateMipmap()，必须显式将 MIN_FILTER 设为 NEAREST 或
+              LINEAR，否则纹理因“不完整”而渲染成全黑。
+            </aside>
+          </section>
+          <section id="sec-4-7" data-timing="lesson">
+            <span class="slide-no">#sec-4-7</span>
+            <div class="eyebrow">Aliasing · Undersampling</div>
+            <h2>走样的根源：屏幕采样频率不够</h2>
+            <p class="lead fragment fade-up">
+              什么是走样（Aliasing）？高频纹理被稀疏的屏幕像素采样后，丢失原貌并混叠出原本不存在的伪影。
+            </p>
+            <div class="three-col" style="margin-top: 10px">
+              <!-- 情况1：高频欠采样 -->
+              <div
+                class="card fragment fade-up"
+                style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px"
+              >
+                <h3 style="margin: 0; font-size: 0.86em">① 高频欠采样 → 摩尔纹</h3>
+                <svg
+                  viewBox="0 0 360 150"
+                  width="100%"
+                  style="
+                    display: block;
+                    background: #f8fafc;
+                    border-radius: 10px;
+                    border: 1px solid rgba(30, 56, 96, 0.1);
+                  "
+                  aria-label="高频欠采样导致摩尔纹示意图"
+                >
+                  <!-- 高频黑白纹素条 -->
+                  <text x="12" y="20" font-size="11.5" font-weight="700" fill="#14345e">
+                    原高频纹理（黑白细格）：
+                  </text>
+                  <g transform="translate(12,28)">
+                    <rect x="0" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="14"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="28" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="42"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="56" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="70"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="84" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="98"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="112" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="126"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="140" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="154"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="168" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="182"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="196" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="210"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="224" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="238"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="252" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="266"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="280" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="294"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="308" y="0" width="14" height="26" fill="#153653" />
+                    <rect
+                      x="322"
+                      y="0"
+                      width="14"
+                      height="26"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <!-- 稀疏采样点 (步长 ~54px) -->
+                    <circle
+                      cx="7"
+                      cy="13"
+                      r="4.5"
+                      fill="#c74b5a"
+                      stroke="#fff"
+                      stroke-width="1.2"
+                    />
+                    <circle
+                      cx="63"
+                      cy="13"
+                      r="4.5"
+                      fill="#c74b5a"
+                      stroke="#fff"
+                      stroke-width="1.2"
+                    />
+                    <circle
+                      cx="119"
+                      cy="13"
+                      r="4.5"
+                      fill="#c74b5a"
+                      stroke="#fff"
+                      stroke-width="1.2"
+                    />
+                    <circle
+                      cx="189"
+                      cy="13"
+                      r="4.5"
+                      fill="#c74b5a"
+                      stroke="#fff"
+                      stroke-width="1.2"
+                    />
+                    <circle
+                      cx="245"
+                      cy="13"
+                      r="4.5"
+                      fill="#c74b5a"
+                      stroke="#fff"
+                      stroke-width="1.2"
+                    />
+                    <circle
+                      cx="301"
+                      cy="13"
+                      r="4.5"
+                      fill="#c74b5a"
+                      stroke="#fff"
+                      stroke-width="1.2"
+                    />
+                  </g>
+                  <text
+                    x="180"
+                    y="75"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#c74b5a"
+                  >
+                    ▼ 红点稀疏采样（频率远低于纹理）▼
+                  </text>
+                  <!-- 重建出的低频假条纹 -->
+                  <g transform="translate(12,86)">
+                    <rect x="0" y="0" width="168" height="28" fill="#153653" />
+                    <rect
+                      x="168"
+                      y="0"
+                      width="168"
+                      height="28"
+                      fill="#ffffff"
+                      stroke="#cbd5e1"
+                      stroke-width="1"
+                    />
+                  </g>
+                  <text
+                    x="180"
+                    y="136"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    重建结果：错位成粗大低频条纹（摩尔纹）
+                  </text>
+                </svg>
+                <p style="font-size: 0.54em; margin: 0; line-height: 1.45">
+                  <strong>原因：</strong>1 个屏幕像素跨越多个棋盘周期，采样间隔过大。<br /><strong
+                    >效果：</strong
+                  >高频细格混叠成粗大<strong>摩尔纹</strong>，移动时剧烈<strong>闪烁</strong>。
+                </p>
+              </div>
+
+              <!-- 情况2：缺少预过滤 -->
+              <div
+                class="card fragment fade-up"
+                style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px"
+              >
+                <h3 style="margin: 0; font-size: 0.86em">② 无预过滤 → 噪点失真</h3>
+                <svg
+                  viewBox="0 0 360 150"
+                  width="100%"
+                  style="
+                    display: block;
+                    background: #f8fafc;
+                    border-radius: 10px;
+                    border: 1px solid rgba(30, 56, 96, 0.1);
+                  "
+                  aria-label="缺少预过滤导致丢失平均信息示意图"
+                >
+                  <!-- 左侧：一个像素覆盖 4x4 纹素 -->
+                  <text
+                    x="95"
+                    y="20"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    1 像素覆盖 4×4 纹素
+                  </text>
+                  <g transform="translate(47,28)">
+                    <rect x="0" y="0" width="24" height="24" fill="#153653" />
+                    <rect
+                      x="24"
+                      y="0"
+                      width="24"
+                      height="24"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="48" y="0" width="24" height="24" fill="#153653" />
+                    <rect
+                      x="72"
+                      y="0"
+                      width="24"
+                      height="24"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect
+                      x="0"
+                      y="24"
+                      width="24"
+                      height="24"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="24" y="24" width="24" height="24" fill="#153653" />
+                    <rect
+                      x="48"
+                      y="24"
+                      width="24"
+                      height="24"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="72" y="24" width="24" height="24" fill="#153653" />
+                    <rect x="0" y="48" width="24" height="24" fill="#153653" />
+                    <rect
+                      x="24"
+                      y="48"
+                      width="24"
+                      height="24"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="48" y="48" width="24" height="24" fill="#153653" />
+                    <rect
+                      x="72"
+                      y="48"
+                      width="24"
+                      height="24"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect
+                      x="0"
+                      y="72"
+                      width="24"
+                      height="24"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="24" y="72" width="24" height="24" fill="#153653" />
+                    <rect
+                      x="48"
+                      y="72"
+                      width="24"
+                      height="24"
+                      fill="#fff"
+                      stroke="#cbd5e1"
+                      stroke-width="0.5"
+                    />
+                    <rect x="72" y="72" width="24" height="24" fill="#153653" />
+                    <!-- 像素覆盖外框 -->
+                    <rect
+                      x="-2"
+                      y="-2"
+                      width="100"
+                      height="100"
+                      fill="none"
+                      stroke="#157db8"
+                      stroke-width="2.5"
+                      stroke-dasharray="5 3"
+                    />
+                    <!-- 仅戳中单个纹素 -->
+                    <circle cx="36" cy="36" r="6" fill="#c74b5a" stroke="#fff" stroke-width="1.5" />
+                  </g>
+                  <text x="172" y="76" font-size="18" font-weight="800" fill="#157db8">→</text>
+                  <!-- 右侧对比：点采样输出纯黑 vs 理想平均中灰 -->
+                  <text
+                    x="272"
+                    y="20"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    输出对比
+                  </text>
+                  <rect
+                    x="210"
+                    y="34"
+                    width="46"
+                    height="46"
+                    rx="6"
+                    fill="#153653"
+                    stroke="#c74b5a"
+                    stroke-width="2.5"
+                  />
+                  <text
+                    x="233"
+                    y="96"
+                    text-anchor="middle"
+                    font-size="11"
+                    font-weight="700"
+                    fill="#c74b5a"
+                  >
+                    仅采1点=纯黑
+                  </text>
+                  <rect
+                    x="288"
+                    y="34"
+                    width="46"
+                    height="46"
+                    rx="6"
+                    fill="#8b9bb0"
+                    stroke="#1e8a64"
+                    stroke-width="2.5"
+                  />
+                  <text
+                    x="311"
+                    y="96"
+                    text-anchor="middle"
+                    font-size="11"
+                    font-weight="700"
+                    fill="#1e8a64"
+                  >
+                    平均=中灰
+                  </text>
+                  <text
+                    x="180"
+                    y="138"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    忽略其余 15 个纹素，导致局部黑白噪点
+                  </text>
+                </svg>
+                <p style="font-size: 0.54em; margin: 0; line-height: 1.45">
+                  <strong>原因：</strong>直接点采样/双线性只看 1~4 个纹素，丢失覆盖均值。<br /><strong
+                    >效果：</strong
+                  >本应呈均匀中灰的远景，随机变成<strong>黑白噪点</strong>。
+                </p>
+              </div>
+
+              <!-- 情况3：斜视表面各向异性 -->
+              <div
+                class="card fragment fade-up"
+                style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px"
+              >
+                <h3 style="margin: 0; font-size: 0.86em">③ 斜视足迹拉伸 → 糊/条纹</h3>
+                <svg
+                  viewBox="0 0 360 150"
+                  width="100%"
+                  style="
+                    display: block;
+                    background: #f8fafc;
+                    border-radius: 10px;
+                    border: 1px solid rgba(30, 56, 96, 0.1);
+                  "
+                  aria-label="斜视表面像素足迹各向异性示意图"
+                >
+                  <!-- 左侧：屏幕正方形像素 -->
+                  <text
+                    x="72"
+                    y="20"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    屏幕正方形像素
+                  </text>
+                  <rect
+                    x="44"
+                    y="44"
+                    width="56"
+                    height="56"
+                    rx="4"
+                    fill="rgba(21,125,184,0.18)"
+                    stroke="#157db8"
+                    stroke-width="2.5"
+                  />
+                  <text
+                    x="72"
+                    y="76"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#157db8"
+                  >
+                    1 × 1 px
+                  </text>
+                  <text x="128" y="76" font-size="16" font-weight="800" fill="#5f7186">投影→</text>
+                  <!-- 右侧：倾斜地面纹理网格中的扁长椭圆足迹 -->
+                  <text
+                    x="255"
+                    y="20"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    斜地面上的纹理足迹
+                  </text>
+                  <g transform="translate(175,30)">
+                    <!-- 纹理小网格 -->
+                    <rect x="0" y="0" width="160" height="84" fill="#fff" stroke="#cbd5e1" />
+                    <line x1="20" y1="0" x2="20" y2="84" stroke="#e2e8f0" />
+                    <line x1="40" y1="0" x2="40" y2="84" stroke="#e2e8f0" />
+                    <line x1="60" y1="0" x2="60" y2="84" stroke="#e2e8f0" />
+                    <line x1="80" y1="0" x2="80" y2="84" stroke="#e2e8f0" />
+                    <line x1="100" y1="0" x2="100" y2="84" stroke="#e2e8f0" />
+                    <line x1="120" y1="0" x2="120" y2="84" stroke="#e2e8f0" />
+                    <line x1="140" y1="0" x2="140" y2="84" stroke="#e2e8f0" />
+                    <line x1="0" y1="21" x2="160" y2="21" stroke="#e2e8f0" />
+                    <line x1="0" y1="42" x2="160" y2="42" stroke="#e2e8f0" />
+                    <line x1="0" y1="63" x2="160" y2="63" stroke="#e2e8f0" />
+                    <!-- 扁长椭圆足迹 (U窄V长，各向异性) -->
+                    <ellipse
+                      cx="80"
+                      cy="42"
+                      rx="14"
+                      ry="38"
+                      fill="rgba(199,75,90,0.22)"
+                      stroke="#c74b5a"
+                      stroke-width="2.5"
+                    />
+                    <text x="115" y="24" font-size="10.5" font-weight="700" fill="#c74b5a">
+                      纵向跨多格
+                    </text>
+                    <text x="115" y="72" font-size="10.5" font-weight="700" fill="#157db8">
+                      横向仅1格
+                    </text>
+                  </g>
+                  <text
+                    x="180"
+                    y="138"
+                    text-anchor="middle"
+                    font-size="11.5"
+                    font-weight="700"
+                    fill="#14345e"
+                  >
+                    U、V 两方向覆盖比例失衡（各向异性）
+                  </text>
+                </svg>
+                <p style="font-size: 0.54em; margin: 0; line-height: 1.45">
+                  <strong>原因：</strong>斜视下像素投影为扁长椭圆，单向欠采样。<br /><strong
+                    >效果：</strong
+                  >地面远端沿某轴<strong>模糊</strong>，或沿另一轴残留<strong>条纹</strong>。
+                </p>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              总结：走样是“像素覆盖多纹素却只采少量点”造成的混叠失真；下节用 Mipmap
+              预过滤与层级选择来解决。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Sampling · Nearest / Linear：9分钟，含本组7页；本课时合计40分钟。
+              【走样三类机制对照导学】 1.
+              高频欠采样（摩尔纹）：用上方细密黑白条与红点稀疏采样，展示重建波形如何变成低频假条纹；对应动画中地面远处的波纹闪烁。
+              2. 缺少预过滤（噪点失真）：1 个像素框覆盖 4×4 纹素，只采 1
+              个点可能得到纯黑而非理想均值中灰，产生随机噪点。 3.
+              斜视各向异性（糊或条纹）：屏幕正方形像素斜投到纹理上变成扁长椭圆，这也是后续
+              Mipmap（正方形等方过滤）在极浅倾角下仍会偏糊的原因。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-5">
+          <section id="sec-5-1" data-timing="lesson">
+            <span class="slide-no">#sec-5-1</span>
+            <div class="eyebrow">Mipmap · Levels</div>
+            <h2>Mipmap：一张图预先准备多个尺度</h2>
+            <div
+              class="media-shell fragment fade-up"
+              style="
+                height: 335px !important;
+                background: #ffffff !important;
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6px !important;
+              "
+            >
+              <img
+                src="./images/chap07/ch07-R07-21.png"
+                alt="R07-21 · Mipmap金字塔：256→128→64→32→…→1"
+                loading="lazy"
+                style="width: 100%; height: 100%; object-fit: contain"
+              />
+            </div>
+            <aside class="notes">
+              【本组时间建议】Mipmap · Multi-resolution
+              prefilter：10分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-5-2" data-timing="lesson">
+            <span class="slide-no">#sec-5-2</span>
+            <div class="eyebrow">Level of detail · Footprint</div>
+            <h2>为什么Mipmap能改善缩小纹理？</h2>
+            <div class="item-list">
+              <div class="item fragment fade-up">
+                <span class="number">1</span><span>根据片元在纹理上的覆盖尺度估计合适的LOD。</span>
+              </div>
+              <div class="item fragment fade-up">
+                <span class="number">2</span
+                ><span>选择一个或两个分辨率层级，减少多纹素聚合遗漏。</span>
+              </div>
+              <div class="item fragment fade-up">
+                <span class="number">3</span
+                ><span>对选定层纹素进行最近邻或线性取样；可跨层混合。</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              Mipmap是预过滤近似，不保证解决所有倾斜表面的各向异性走样。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Mipmap · Multi-resolution
+              prefilter：10分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-5-3" data-timing="lesson">
+            <span class="slide-no">#sec-5-3</span>
+            <div class="eyebrow">Filtering · MIN vs MAG</div>
+            <h2>Mipmap 过滤枚举命名与视觉效果对比</h2>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 0.94fr 1.06fr;
+                gap: 20px;
+                align-items: stretch;
+                margin-top: 8px;
+              "
+            >
+              <div
+                style="
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: space-between;
+                  gap: 10px;
+                "
+              >
+                <table class="fragment fade-up" style="font-size: 0.54em">
+                  <thead>
+                    <tr>
+                      <th>MIN_FILTER（缩小过滤）</th>
+                      <th>层内（前缀）</th>
+                      <th>层间（后缀）</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>NEAREST_MIPMAP_NEAREST</td>
+                      <td>Nearest</td>
+                      <td>选最近 1 层</td>
+                    </tr>
+                    <tr>
+                      <td>LINEAR_MIPMAP_NEAREST</td>
+                      <td>Linear</td>
+                      <td>选最近 1 层</td>
+                    </tr>
+                    <tr>
+                      <td>NEAREST_MIPMAP_LINEAR</td>
+                      <td>Nearest</td>
+                      <td>跨两层插值（默认）</td>
+                    </tr>
+                    <tr>
+                      <td>LINEAR_MIPMAP_LINEAR</td>
+                      <td>Linear</td>
+                      <td>跨两层插值（三线性）</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div
+                  class="note-strip fragment fade-up"
+                  style="margin-top: 0; font-size: 0.54em; line-height: 1.45"
+                >
+                  <strong>MIN vs MAG 区别：</strong><code>TEXTURE_MIN_FILTER</code>（缩小）支持上述
+                  4 种 Mipmap 模式及
+                  <code>NEAREST / LINEAR</code>；<code>TEXTURE_MAG_FILTER</code>（放大）已在最高清
+                  Level 0 采样，<strong>仅允许</strong> <code>NEAREST / LINEAR</code>（设 Mipmap
+                  会报错）。
+                </div>
+              </div>
+              <div
+                class="card fragment fade-up"
+                style="
+                  padding: 10px;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  background: #ffffff;
+                "
+              >
+                <img
+                  src="./images/chap07/ch07-mipmap-modes.png"
+                  alt="四种 MIN_FILTER Mipmap 参数渲染效果对比"
+                  loading="lazy"
+                  style="width: 100%; height: 100%; max-height: 460px; object-fit: contain"
+                />
+              </div>
+            </div>
+            <aside class="notes">
+              【本组时间建议】Mipmap · Multi-resolution
+              prefilter：10分钟，含本组6页；本课时合计40分钟。 【MIN_FILTER 与 MAG_FILTER
+              参数核对与对比讲解】 1. 命名规律核对（共 6 个 MIN_FILTER 合法值）： - 不使用
+              Mipmap（2个）：gl.NEAREST、gl.LINEAR（仅采样 Level 0）。 - 使用
+              Mipmap（4个）：严格遵循 “[层内方式]_MIPMAP_[层间方式]” 命名。 *
+              前缀决定在选定层内用最近邻还是双线性； * 后缀决定是只选最接近的 1
+              个层（NEAREST），还是取相邻 2 层再按小数 LOD 权重线性混合（LINEAR）。 *
+              特别注意：OpenGL 与 WebGL2 中 MIN_FILTER 的默认值是
+              NEAREST_MIPMAP_LINEAR，而三线性过滤 LINEAR_MIPMAP_LINEAR 每次采样最多读取 2×4=8
+              个纹素，质量最高。 2. MAG_FILTER 详解（仅 2 个合法值）： - gl.TEXTURE_MAG_FILTER
+              只支持 gl.NEAREST 和 gl.LINEAR（OpenGL/WebGL2 默认值为 gl.LINEAR）。 - 若误将
+              *_MIPMAP_* 常量传给 TEXTURE_MAG_FILTER，OpenGL/WebGL2 会直接产生 GL_INVALID_ENUM
+              错误。 3. 为什么概念上必须区分 MIN 与 MAG？ - 缩小（Minification，LOD &gt; 0）：1
+              个屏幕像素覆盖多个纹素，需依赖 Mipmap 缩小金字塔做多纹素聚合； -
+              放大（Magnification，LOD ≤ 0）：多个屏幕像素落入 1 个纹素内，此时已使用最高分辨率的
+              Level 0 原图，不存在“更清晰的 Mip 层”，因此只需决定在 Level 0 内部如何插值（NEAREST
+              保持方块锐利，LINEAR 实现平滑渐变）。
+            </aside>
+          </section>
+          <section id="sec-5-4" data-timing="lesson">
+            <span class="slide-no">#sec-5-4</span>
+            <div class="eyebrow">WebGL2 · generateMipmap</div>
+            <h2>设置Mipmap：生成之后还要选用</h2>
+            <pre
+              class="fragment fade-up"
+            ><code class="language-javascript" data-trim="" data-line-numbers="">gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texImage2D(gl.TEXTURE_2D, 0,
+  gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.texParameteri(gl.TEXTURE_2D,
+  gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);</code></pre>
+            <div class="note-strip fragment fade-up">
+              要求纹理图像有效，且级别完整。WebGL2对非2的幂尺寸支持比WebGL1更完整，但要留意具体格式/目标限制。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Mipmap · Multi-resolution
+              prefilter：10分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-5-5" data-timing="lesson">
+            <span class="slide-no">#sec-5-5</span>
+            <div class="eyebrow">Memory · Geometric series</div>
+            <h2>Mipmap代价多大？</h2>
+            <div class="mathbox fragment fade-up">
+              附加像素数量 ≈ 原图 × (1/4 + 1/16 + …) ≈ 原图 × 1/3
+            </div>
+            <ul class="lesson-list">
+              <li class="fragment fade-up">完整Mip链总存储约为原始二维纹理的4/3（忽略开销）。</li>
+              <li class="fragment fade-up">换来远距离纹理质量和采样效率的改善。</li>
+            </ul>
+            <div class="note-strip fragment fade-up">
+              针对宽高都逐级减半的二维贴图，近似成立；不等于所有资源都正好增加33.33%。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Mipmap · Multi-resolution
+              prefilter：10分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-5-6" data-timing="lesson">
+            <span class="slide-no">#sec-5-6</span>
+            <div class="eyebrow">Anisotropy · Extension</div>
+            <h2>倾斜平面依旧模糊：Mipmap的边界</h2>
+            <div
+              class="media-shell fragment fade-up"
+              style="
+                height: 290px !important;
+                background: #ffffff !important;
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6px !important;
+              "
+            >
+              <img
+                src="./images/chap07/ch07-R07-22.png"
+                alt="R07-22 · 倾斜平面的纹理覆盖区域不是正方形"
+                loading="lazy"
+                style="width: 100%; height: 100%; object-fit: contain"
+              />
+            </div>
+            <div class="note-strip fragment fade-up">
+              各向异性过滤在WebGL中通常通过扩展提供；仅作为可选拓展，不要求所有设备必然支持。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Mipmap · Multi-resolution
+              prefilter：10分钟，含本组6页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-6">
+          <section id="sec-6-1" data-timing="lesson">
+            <span class="slide-no">#sec-6-1</span>
+            <div class="eyebrow">Interactive Demo · Experiment</div>
+            <h2>D07-04 · 采样、环绕、Mipmap观察器</h2>
+            <div
+              class="grid2 fragment fade-up"
+              style="gap: 20px; align-items: stretch; margin-top: 14px; margin-bottom: 12px"
+            >
+              <!-- 左侧：Demo 启动卡片与核心功能概览 -->
+              <div
+                class="card"
+                style="
+                  padding: 18px 22px;
+                  border-radius: 18px;
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: space-between;
+                  background: linear-gradient(135deg, #ffffff, #f4f9fd);
+                  border: 1px solid var(--line);
+                "
+              >
+                <div>
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      justify-content: space-between;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    <span
+                      class="pill"
+                      style="
+                        font-size: 0.42em;
+                        padding: 0.3em 0.8em;
+                        background: #e0f2fe;
+                        color: var(--cyan);
+                        border: 1px solid rgba(2, 132, 199, 0.25);
+                      "
+                      >D07-04 · 教学实验台</span
+                    >
+                    <span class="small" style="font-size: 0.46em; color: var(--muted)"
+                      >WebGL2 双视口同步对比</span
+                    >
+                  </div>
+                  <h3 style="margin: 0 0 8px 0; font-size: 0.92em; color: #14345e">
+                    带斜地面的纹理质量交互对比器
+                  </h3>
+                  <p
+                    style="font-size: 0.56em; line-height: 1.5; color: #475569; margin: 0 0 10px 0"
+                  >
+                    以三维透视倾斜地面为主体，左右视口同步渲染同一场景（左：基准对照；右：实时实验配置），直观对比环绕、滤波与
+                    Mipmap 效果。
+                  </p>
+                  <div
+                    style="
+                      background: #ffffff;
+                      border: 1px solid var(--line);
+                      border-radius: 12px;
+                      padding: 10px 14px;
+                      margin-bottom: 14px;
+                    "
+                  >
+                    <div style="font-size: 0.52em; line-height: 1.6; color: #1e293b">
+                      <div>
+                        🔹 <strong>三类程序纹理</strong>：高频棋盘格、细条纹与 16×16 像素图标
+                      </div>
+                      <div>
+                        🔹 <strong>实时参数调节</strong>：MAG/MIN 过滤、Mipmap 开关与模式、Wrap S/T
+                      </div>
+                      <div>
+                        🔹 <strong>视角自由控制</strong>：支持鼠标拖拽改变倾角、滚轮缩放观察远近差异
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <a
+                    class="demo-btn"
+                    href="./Chap_demos/chap7/D07-04_带斜地面的纹理质量交互对比器.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style="
+                      width: 100%;
+                      min-height: 52px;
+                      font-size: 0.64em;
+                      font-weight: 800;
+                      border-radius: 14px;
+                      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.22);
+                      display: flex;
+                      align-items: center;
+                      justify-content: center;
+                      gap: 8px;
+                    "
+                  >
+                    <span>▶ 启动交互 Demo：纹理质量交互对比器</span>
+                    <span style="font-size: 0.8em; opacity: 0.85">↗</span>
+                  </a>
+                </div>
+              </div>
+
+              <!-- 右侧：课堂观察任务面板 -->
+              <div
+                class="activity card"
+                style="
+                  padding: 18px 22px;
+                  border-radius: 18px;
+                  border-left: 6px solid var(--green);
+                  background: linear-gradient(135deg, rgba(5, 150, 105, 0.06), #ffffff);
+                  border-top: 1px solid var(--line);
+                  border-right: 1px solid var(--line);
+                  border-bottom: 1px solid var(--line);
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: space-between;
+                  margin-top: 0;
+                "
+              >
+                <div>
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      justify-content: space-between;
+                      margin-bottom: 6px;
+                    "
+                  >
+                    <span class="tag" style="color: var(--green); font-size: 0.46em"
+                      >课堂观察任务</span
+                    >
+                    <span class="timer" style="font-size: 0.5em">4 min</span>
+                  </div>
+                  <h3 style="margin: 0 0 10px 0; font-size: 0.92em; color: #14345e">
+                    带着问题观察与验证
+                  </h3>
+
+                  <ol
+                    class="step-list"
+                    style="margin: 0; padding-left: 1.8em; font-size: 0.54em; line-height: 1.55"
+                  >
+                    <li style="margin-bottom: 8px">
+                      <strong>远景走样与 Mipmap</strong>：点击“1.
+                      远距离棋盘走样”，拖拽斜地面比较左视口摩尔纹与右视口
+                      <code>LINEAR_MIPMAP_LINEAR</code> 的平滑效果。
+                    </li>
+                    <li style="margin-bottom: 8px">
+                      <strong>近景放大对比</strong>：点击“2. 近距离像素放大”，在右视口切换
+                      <code>MAG_FILTER</code>（<code>NEAREST</code> vs
+                      <code>LINEAR</code>），观察像素边界变化。
+                    </li>
+                    <li style="margin-bottom: 8px">
+                      <strong>UV 环绕越界</strong>：点击“3. UV 环绕越界对比”，调整
+                      <code>WRAP_S / WRAP_T</code>，观察镜像重复与边缘夹取的差异。
+                    </li>
+                    <li>
+                      <strong>极浅倾角边界</strong>：将倾角调小至
+                      <code>8°~12°</code>，观察远端斜地面是否因各向同性 Mipmap 而略显模糊。
+                    </li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+            <aside class="notes">
+              【本组时间建议】Demo · Decision
+              making：6分钟，含本组3页；本课时合计40分钟。点击按钮在新标签页打开 D07-04 交互
+              Demo，通过三个教学预设依次演示缩小走样、放大滤波与 UV 环绕映射。
+            </aside>
+          </section>
+          <section id="sec-6-2" data-timing="lesson">
+            <span class="slide-no">#sec-6-2</span>
+            <div class="eyebrow">Transfer · 3 cases</div>
+            <h2>三类任务：哪组参数更合理？</h2>
+            <table class="fragment fade-up">
+              <thead>
+                <tr>
+                  <th>任务</th>
+                  <th>优先考虑</th>
+                  <th>理由</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>放大像素风格图标</td>
+                  <td>MAG=NEAREST</td>
+                  <td>保留硬边界</td>
+                </tr>
+                <tr>
+                  <td>远处细密地砖</td>
+                  <td>合适的Mipmap缩小过滤</td>
+                  <td>改善缩小走样</td>
+                </tr>
+                <tr>
+                  <td>墙面纹理平铺</td>
+                  <td>REPEAT + UV范围扩展</td>
+                  <td>周期重复同一图案</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="note-strip fragment fade-up">
+              不强调绝对“最佳”，参数需结合美术风格与性能要求。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Demo · Decision making：6分钟，含本组3页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-6-3" data-timing="lesson">
+            <span class="slide-no">#sec-6-3</span>
+            <div class="eyebrow">Quick check · Parameter type</div>
+            <h2>课堂问题：过滤与环绕究竟哪个负责？</h2>
+            <div class="question-card fragment fade-up">
+              <div class="q">希望同一贴图在墙面重复四遍，应优先调节什么？</div>
+              <div class="answers">
+                <span>A. UV尺度和REPEAT</span><span>B. 仅切换MAG_FILTER</span
+                ><span>C. 增大深度缓存位数</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              答案A。让学生明确环绕模式与滤波参数的职责不同。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Demo · Decision making：6分钟，含本组3页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-7">
+          <section id="sec-7-1" data-timing="lesson">
+            <span class="slide-no">#sec-7-1</span>
+            <div class="eyebrow">Summary · 7-4</div>
+            <h2>本课知识闭环</h2>
+            <div class="flow">
+              <span class="node fragment fade-up">连续UV</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">环绕处理</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">采样位置</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">滤波 / LOD / Mipmap</span
+              ><span class="arrow fragment fade-up">→</span
+              ><span class="node fragment fade-up">片元颜色</span>
+            </div>
+            <div class="note-strip fragment fade-up">
+              采样质量不是“贴图有/无”，而是投影下纹素如何对应屏幕像素。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Summary · Exit ticket：3分钟，含本组2页；本课时合计40分钟。
+            </aside>
+          </section>
+          <section id="sec-7-2" data-timing="lesson">
+            <span class="slide-no">#sec-7-2</span>
+            <div class="eyebrow">Exit ticket · Sampling</div>
+            <h2>Exit Ticket：为什么远处会闪烁？</h2>
+            <div class="question-card fragment fade-up">
+              <div class="q">
+                解释“一个屏幕像素覆盖多个高频纹素”时会发生什么，并写出一个改进手段。
+              </div>
+              <div class="answers">
+                <span>参考方向：采样不足与走样；Mipmap与合适的MIN_FILTER</span>
+              </div>
+            </div>
+            <div class="note-strip fragment fade-up">
+              学生应把原因与解决手段对应起来，不能仅回答“图片分辨率不够”。
+            </div>
+            <aside class="notes">
+              【本组时间建议】Summary · Exit ticket：3分钟，含本组2页；本课时合计40分钟。
+            </aside>
+          </section>
+        </section>
+      </div>
+    </div>
+    <div class="fallback-hud">
+      <button id="fallback-prev" aria-label="上一页">◀</button><span id="fallback-number">1/1</span
+      ><button id="fallback-next" aria-label="下一页">▶</button
+      ><span style="font-size: 11px; color: #71869b">方向键翻页 · S备注</span>
+    </div>
+    <script src="/vendor/reveal/reveal.js"></script>
+    <script src="/vendor/reveal/zoom/zoom.js"></script>
+    <script src="/vendor/reveal/notes/notes.js"></script>
+    <script src="/vendor/reveal/search/search.js"></script>
+    <script src="/vendor/reveal/highlight/highlight.js"></script>
+    <script src="/vendor/reveal/math/math.js"></script>
+    <script>
+      // Replace graphic placeholders automatically after their new files are available.
+      (function () {
+        document.querySelectorAll('.asset-shell[data-resource]').forEach((shell) => {
+          const target = shell.getAttribute('data-target');
+          if (shell.dataset.kind === '图') {
+            const img = new Image();
+            img.onload = () => {
+              img.className = 'media-loaded';
+              img.alt = shell.querySelector('strong')?.textContent || '教学图';
+              shell.replaceChildren(img);
+            };
+            img.src = target;
+          } else {
+            // Demo loading is opt-in, so file:// does not show a broken iframe before creation.
+            // To embed a completed demo, give the shell data-embed="true" and put HTML at data-target.
+            if (shell.dataset.embed === 'true') {
+              const frame = document.createElement('iframe');
+              frame.className = 'demo-loaded';
+              frame.title = shell.querySelector('strong')?.textContent || '教学Demo';
+              frame.src = target;
+              shell.replaceChildren(frame);
+            }
+          }
+        });
+        const plugins = [];
+        if (window.Reveal) {
+          for (const pl of [
+            window.RevealZoom,
+            window.RevealNotes,
+            window.RevealSearch,
+            window.RevealHighlight,
+          ]) {
+            if (pl) plugins.push(pl);
+          }
+          if (window.RevealMath && window.RevealMath.KaTeX) plugins.push(window.RevealMath.KaTeX);
+          Reveal.initialize({
+            width: 1600,
+            height: 900,
+            margin: 0.055,
+            minScale: 0.2,
+            maxScale: 1.5,
+            defaultTiming: 110,
+            totalTime: 2400,
+            controls: true,
+            progress: true,
+            slideNumber: 'c/t',
+            center: true,
+            transition: 'fade',
+            backgroundTransition: 'fade',
+            hash: false,
+            plugins,
+          });
+        } else {
+          // A tiny keyboard/fragment fallback for direct opening without the local Reveal distribution.
+          document.body.classList.add('fallback');
+          const all = Array.from(document.querySelector('.slides').querySelectorAll('section'));
+          const pages = all.filter((s) => !s.querySelector(':scope > section'));
+          const printMode = new URLSearchParams(location.search).has('print-pdf');
+          const bar = document.getElementById('fallback-number');
+          let idx = Number(new URLSearchParams(location.search).get('slide') || '1') - 1;
+          idx = Math.max(0, Math.min(idx, pages.length - 1));
+          function fit() {
+            let scale = Math.min(innerWidth / 1600, innerHeight / 900) * 0.96;
+            document.documentElement.style.setProperty('--fallback-scale', String(scale));
+          }
+          function fragments(page) {
+            return Array.from(page.querySelectorAll('.fragment'));
+          }
+          function setPage(i, restoreAll = false) {
+            idx = Math.max(0, Math.min(i, pages.length - 1));
+            all.forEach((s) => s.classList.remove('is-visible', 'is-parent-active'));
+            const page = pages[idx];
+            page.classList.add('is-visible');
+            let p = page.parentElement.closest('section');
+            if (p) p.classList.add('is-parent-active');
+            pages.forEach((s, j) =>
+              fragments(s).forEach((f) => f.classList.toggle('visible', restoreAll || j < idx)),
+            );
+            bar.textContent = idx + 1 + '/' + pages.length;
+          }
+          function next() {
+            const hidden = fragments(pages[idx]).find((f) => !f.classList.contains('visible'));
+            if (hidden) {
+              hidden.classList.add('visible');
+              return;
+            }
+            setPage(idx + 1);
+          }
+          function prev() {
+            const visible = fragments(pages[idx]).filter((f) => f.classList.contains('visible'));
+            if (visible.length) {
+              visible[visible.length - 1].classList.remove('visible');
+              return;
+            }
+            setPage(idx - 1, true);
+          }
+          if (printMode) {
+            document.body.classList.add('fallback-print');
+            all.forEach((s) => s.classList.add('is-visible', 'is-parent-active'));
+            document.querySelectorAll('.fragment').forEach((f) => f.classList.add('visible'));
+          } else {
+            setPage(idx);
+            document.getElementById('fallback-prev').onclick = prev;
+            document.getElementById('fallback-next').onclick = next;
+            addEventListener('keydown', (e) => {
+              if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) {
+                e.preventDefault();
+                next();
+              } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) {
+                e.preventDefault();
+                prev();
+              } else if (e.key.toLowerCase() === 's') {
+                const n =
+                  pages[idx].querySelector('aside.notes')?.textContent || '本页没有额外备注';
+                alert('演讲备注：\\n' + n);
+              }
+            });
+          }
+          fit();
+          addEventListener('resize', fit);
+        }
+      })();
+    </script>
+  </body>
+</html>

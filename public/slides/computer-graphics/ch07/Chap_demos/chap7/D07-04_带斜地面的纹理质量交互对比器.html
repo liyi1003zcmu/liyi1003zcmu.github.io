@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D07-04 · 带斜地面的纹理质量交互对比器</title>
+    <style>
+      /* 极简现代教材风格：高对比深蓝/青蓝/琥珀配色，适合教室投影与 16:9 显示 */
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy-primary: #153653;
+        --slate-secondary: #597083;
+        --cyan-accent: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --blue-accent: #2563eb;
+        --green-valid: #10b981;
+        --green-bg: #ecfdf5;
+        --amber-warn: #d97706;
+        --amber-bg: #fffbeb;
+        --border-light: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Roboto,
+          sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        background-color: var(--bg-page);
+        color: var(--navy-primary);
+        line-height: 1.45;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* 顶部标题与教学预设栏 */
+      header.top-bar {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border-light);
+        padding: 10px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .title-block {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        letter-spacing: 0.2px;
+      }
+
+      .app-subtitle {
+        font-size: 13px;
+        color: var(--slate-secondary);
+      }
+
+      .preset-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .preset-label {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--slate-secondary);
+        margin-right: 2px;
+      }
+
+      button.preset-btn {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 6px 13px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border-light);
+        background: var(--bg-page);
+        color: var(--navy-primary);
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      button.preset-btn:hover {
+        border-color: var(--cyan-accent);
+        background: #ffffff;
+      }
+
+      button.preset-btn.active {
+        background: var(--cyan-accent);
+        color: #ffffff;
+        border-color: var(--cyan-accent);
+      }
+
+      /* 主体双栏工作区：左侧双视口对比 + 右侧参数面板 */
+      main.workspace {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 390px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      @media (max-width: 1120px) {
+        main.workspace {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* 左侧渲染区 */
+      .viewport-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .viewport-header-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .vp-badge-card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 8px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .vp-badge-card.baseline {
+        border-left: 5px solid var(--slate-secondary);
+      }
+
+      .vp-badge-card.experiment {
+        border-left: 5px solid var(--cyan-accent);
+      }
+
+      .vp-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--navy-primary);
+      }
+
+      .vp-meta {
+        font-size: 12.5px;
+        font-family: var(--font-mono);
+        color: var(--cyan-dark);
+        background: var(--cyan-light);
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-weight: 600;
+      }
+
+      .vp-badge-card.baseline .vp-meta {
+        color: var(--slate-secondary);
+        background: var(--bg-subtle);
+      }
+
+      .canvas-frame {
+        position: relative;
+        background: #ffffff;
+        border: 1.5px solid var(--border-light);
+        border-radius: 12px;
+        overflow: hidden;
+        flex: 1;
+        min-height: 440px;
+        box-shadow: 0 4px 14px rgba(21, 54, 83, 0.05);
+      }
+
+      canvas#gl-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      canvas#gl-canvas:active {
+        cursor: grabbing;
+      }
+
+      /* 画布中线与操作提示浮标 */
+      .split-divider {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 2px;
+        background: rgba(21, 54, 83, 0.28);
+        pointer-events: none;
+      }
+
+      .canvas-hint {
+        position: absolute;
+        bottom: 10px;
+        left: 12px;
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid var(--border-light);
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        color: var(--slate-secondary);
+        pointer-events: none;
+      }
+
+      .tex-size-badge {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid var(--border-light);
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--navy-primary);
+        pointer-events: none;
+      }
+
+      /* 底部参数与机理解释卡片 */
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-left: 5px solid var(--amber-warn);
+        border-radius: 10px;
+        padding: 10px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .explain-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--amber-warn);
+      }
+
+      .explain-text {
+        font-size: 14px;
+        color: var(--navy-primary);
+        line-height: 1.5;
+      }
+
+      /* 右侧控制面板 */
+      aside.control-panel {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow-y: auto;
+        max-height: calc(100vh - 96px);
+      }
+
+      .ctrl-group {
+        border-bottom: 1px solid var(--border-light);
+        padding-bottom: 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .ctrl-group:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .ctrl-group-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .ctrl-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .ctrl-label-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--navy-primary);
+      }
+
+      .ctrl-val {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--cyan-dark);
+        background: var(--cyan-light);
+        padding: 1px 7px;
+        border-radius: 5px;
+      }
+
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--cyan-accent);
+        cursor: pointer;
+      }
+
+      select {
+        width: 100%;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 6px 10px;
+        border-radius: 7px;
+        border: 1.5px solid var(--border-light);
+        background: var(--bg-page);
+        color: var(--navy-primary);
+        cursor: pointer;
+      }
+
+      select:focus {
+        outline: none;
+        border-color: var(--cyan-accent);
+      }
+
+      .two-select {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--bg-subtle);
+        padding: 7px 10px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+
+      .switch-btn {
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 6px;
+        border: 1.5px solid var(--border-light);
+        background: #ffffff;
+        color: var(--slate-secondary);
+        cursor: pointer;
+      }
+
+      .switch-btn.on {
+        background: var(--green-valid);
+        color: #ffffff;
+        border-color: var(--green-valid);
+      }
+
+      .param-readout {
+        background: var(--bg-subtle);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--navy-primary);
+        line-height: 1.55;
+      }
+
+      #webgl-error {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: #ffffff;
+        z-index: 9999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+
+      #webgl-error h2 {
+        color: #dc2626;
+        margin-bottom: 10px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="webgl-error">
+      <h2>WebGL 2.0 初始化失败</h2>
+      <p>请使用支持 WebGL2 的现代浏览器（Chrome / Edge / Firefox）并开启硬件加速。</p>
+    </div>
+
+    <!-- 顶部标题与快捷教学预设 -->
+    <header class="top-bar">
+      <div class="title-block">
+        <div class="app-title">D07-04 · 带斜地面的纹理质量交互对比器</div>
+        <div class="app-subtitle">
+          WebGL2 原生透视校正插值 · 左右同步相机视口对照（左：基准对照 ｜ 右：实验配置）
+        </div>
+      </div>
+      <div class="preset-bar">
+        <span class="preset-label">教学预设：</span>
+        <button class="preset-btn active" data-preset="alias">1. 远距离棋盘走样</button>
+        <button class="preset-btn" data-preset="mag">2. 近距离像素放大</button>
+        <button class="preset-btn" data-preset="wrap">3. UV 环绕越界对比</button>
+      </div>
+    </header>
+
+    <!-- 主工作区 -->
+    <main class="workspace">
+      <!-- 左侧双视口对比 -->
+      <section class="viewport-section">
+        <div class="viewport-header-row">
+          <div class="vp-badge-card baseline">
+            <span class="vp-title">左视口 · 基准对照（Baseline）</span>
+            <span class="vp-meta" id="left-badge">NEAREST · 无 Mipmap</span>
+          </div>
+          <div class="vp-badge-card experiment">
+            <span class="vp-title">右视口 · 实验配置（Active）</span>
+            <span class="vp-meta" id="right-badge">LINEAR_MIPMAP_LINEAR</span>
+          </div>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas id="gl-canvas"></canvas>
+          <div class="split-divider"></div>
+          <div class="tex-size-badge" id="tex-size-badge">纹理尺寸：256 × 256 px</div>
+          <div class="canvas-hint">鼠标/触摸拖拽旋转视角 · 滚轮调节相机距离</div>
+        </div>
+
+        <div class="explain-bar">
+          <div class="explain-title" id="explain-title">当前观察要点：缩小走样与 Mipmap 预过滤</div>
+          <div class="explain-text" id="explain-text">
+            左视口关闭 Mipmap
+            并采用最近邻采样，斜地面远处出现明显摩尔纹与闪烁；右视口启用了三线性过滤（LINEAR_MIPMAP_LINEAR），根据片元覆盖尺度自动切换预过滤层级，远处平滑清晰。
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧参数控制面板 -->
+      <aside class="control-panel">
+        <!-- 1. 纹理与平铺 -->
+        <div class="ctrl-group">
+          <div class="ctrl-group-title"><span>1. 纹理源与 UV 坐标</span></div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row"><label for="sel-texture">程序生成纹理</label></div>
+            <select id="sel-texture">
+              <option value="checker" selected>黑白细棋盘格 (256×256 · 测走样)</option>
+              <option value="stripes">彩色细条纹格 (256×256 · 测斜向)</option>
+              <option value="pixel">8×8 像素小图标 (16×16 · 测放大)</option>
+            </select>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row">
+              <label for="rng-tile">UV 平铺倍数（超出 [0,1]）</label>
+              <span class="ctrl-val" id="val-tile">12.0×</span>
+            </div>
+            <input type="range" id="rng-tile" min="1" max="24" step="0.5" value="12" />
+          </div>
+        </div>
+
+        <!-- 2. 相机位置与倾角 -->
+        <div class="ctrl-group">
+          <div class="ctrl-group-title"><span>2. 同步相机与倾斜视角</span></div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row">
+              <label for="rng-dist">相机距离 (Distance)</label>
+              <span class="ctrl-val" id="val-dist">4.2</span>
+            </div>
+            <input type="range" id="rng-dist" min="0.8" max="9.0" step="0.1" value="4.2" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row">
+              <label for="rng-tilt">俯仰倾角 (Tilt)</label>
+              <span class="ctrl-val" id="val-tilt">18°</span>
+            </div>
+            <input type="range" id="rng-tilt" min="6" max="82" step="1" value="18" />
+          </div>
+        </div>
+
+        <!-- 3. 右视口滤波与 Mipmap -->
+        <div class="ctrl-group">
+          <div class="ctrl-group-title"><span>3. 右视口滤波与 Mipmap</span></div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row"><label for="sel-mag">放大过滤 (MAG_FILTER)</label></div>
+            <select id="sel-mag">
+              <option value="NEAREST">gl.NEAREST (最近邻·锐利方块)</option>
+              <option value="LINEAR" selected>gl.LINEAR (双线性·平滑过渡)</option>
+            </select>
+          </div>
+          <div class="toggle-row">
+            <span>启用 Mipmap (generateMipmap)</span>
+            <button type="button" id="btn-mipmap" class="switch-btn on">已开启</button>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row"><label for="sel-min">缩小过滤 (MIN_FILTER)</label></div>
+            <select id="sel-min">
+              <option value="NEAREST">gl.NEAREST (无Mip·最近邻)</option>
+              <option value="LINEAR">gl.LINEAR (无Mip·双线性)</option>
+              <option value="NEAREST_MIPMAP_NEAREST">NEAREST_MIPMAP_NEAREST</option>
+              <option value="LINEAR_MIPMAP_NEAREST">LINEAR_MIPMAP_NEAREST</option>
+              <option value="NEAREST_MIPMAP_LINEAR">NEAREST_MIPMAP_LINEAR</option>
+              <option value="LINEAR_MIPMAP_LINEAR" selected>LINEAR_MIPMAP_LINEAR (三线性)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4. UV 环绕模式 -->
+        <div class="ctrl-group">
+          <div class="ctrl-group-title"><span>4. UV 环绕模式 (Wrap S / T)</span></div>
+          <div class="two-select">
+            <div class="ctrl-row">
+              <div class="ctrl-label-row"><label for="sel-wrap-s">WRAP_S (U)</label></div>
+              <select id="sel-wrap-s">
+                <option value="REPEAT" selected>REPEAT</option>
+                <option value="MIRRORED_REPEAT">MIRRORED_REPEAT</option>
+                <option value="CLAMP_TO_EDGE">CLAMP_TO_EDGE</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <div class="ctrl-label-row"><label for="sel-wrap-t">WRAP_T (V)</label></div>
+              <select id="sel-wrap-t">
+                <option value="REPEAT" selected>REPEAT</option>
+                <option value="MIRRORED_REPEAT">MIRRORED_REPEAT</option>
+                <option value="CLAMP_TO_EDGE">CLAMP_TO_EDGE</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. 左视口基准模式 + 实时参数读数 -->
+        <div class="ctrl-group">
+          <div class="ctrl-group-title"><span>5. 左视口基准与 WebGL2 参数</span></div>
+          <div class="ctrl-row">
+            <select id="sel-baseline">
+              <option value="nearest_nomip" selected>基准：NEAREST + 无 Mipmap + REPEAT</option>
+              <option value="linear_nomip">基准：LINEAR + 无 Mipmap + REPEAT</option>
+            </select>
+          </div>
+          <div class="param-readout" id="param-readout">
+            纹理尺寸: 256×256 | Mip层级: 9级<br />
+            MAG: LINEAR | MIN: LINEAR_MIPMAP_LINEAR<br />
+            WRAP_S: REPEAT | WRAP_T: REPEAT
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+
+        const canvas = document.getElementById('gl-canvas');
+        const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+        if (!gl) {
+          document.getElementById('webgl-error').style.display = 'flex';
+          return;
+        }
+
+        // =========================
+        // 1. GLSL ES 3.00 着色器
+        // =========================
+        const vsSource = `#version 300 es
+        layout(location = 0) in vec3 aPosition;
+        layout(location = 1) in vec2 aTexCoord;
+
+        uniform mat4 uMVP;
+        uniform float uUVScale;
+
+        out vec2 vUV;
+
+        void main() {
+          gl_Position = uMVP * vec4(aPosition, 1.0);
+          // 将顶点 UV 乘以平铺倍数，用于展示 [0,1] 以外的环绕与近大远小走样
+          vUV = aTexCoord * uUVScale;
+        }
+      `;
+
+        const fsSource = `#version 300 es
+        precision highp float;
+
+        in vec2 vUV;
+        uniform sampler2D uSampler;
+
+        out vec4 fragColor;
+
+        void main() {
+          fragColor = texture(uSampler, vUV);
+        }
+      `;
+
+        function compileShader(type, src) {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, src);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            console.error(gl.getShaderInfoLog(shader));
+            gl.deleteShader(shader);
+            return null;
+          }
+          return shader;
+        }
+
+        function createProgram(vs, fs) {
+          const prog = gl.createProgram();
+          gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vs));
+          gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fs));
+          gl.linkProgram(prog);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            console.error(gl.getProgramInfoLog(prog));
+            return null;
+          }
+          return prog;
+        }
+
+        const program = createProgram(vsSource, fsSource);
+        const uMVPLoc = gl.getUniformLocation(program, 'uMVP');
+        const uUVScaleLoc = gl.getUniformLocation(program, 'uUVScale');
+        const uSamplerLoc = gl.getUniformLocation(program, 'uSampler');
+
+        // =========================
+        // 2. 倾斜地面矩形几何体 (VAO/VBO)
+        // =========================
+        // 水平放置于 y=0 平面，范围 [-6, 6] x [-6, 6]，UV 为 [0, 1]
+        const planeVertices = new Float32Array([
+          // x, y, z,       u, v
+          -6.0, 0.0, 6.0, 0.0, 0.0, 6.0, 0.0, 6.0, 1.0, 0.0, 6.0, 0.0, -6.0, 1.0, 1.0,
+
+          -6.0, 0.0, 6.0, 0.0, 0.0, 6.0, 0.0, -6.0, 1.0, 1.0, -6.0, 0.0, -6.0, 0.0, 1.0,
+        ]);
+
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        const vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, planeVertices, gl.STATIC_DRAW);
+
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+        gl.bindVertexArray(null);
+
+        // =========================
+        // 3. 程序生成纹理数据 (无外部资源)
+        // =========================
+        function buildCheckerData(size) {
+          const data = new Uint8Array(size * size * 4);
+          const cells = 16; // 16x16 高频棋盘
+          const cellSize = size / cells;
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              const cx = Math.floor(x / cellSize);
+              const cy = Math.floor(y / cellSize);
+              const isDark = (cx + cy) % 2 === 0;
+              const idx = (y * size + x) * 4;
+              const c = isDark ? 28 : 244;
+              data[idx] = c;
+              data[idx + 1] = isDark ? 45 : 248;
+              data[idx + 2] = isDark ? 68 : 252;
+              data[idx + 3] = 255;
+            }
+          }
+          return { width: size, height: size, data };
+        }
+
+        function buildStripesData(size) {
+          const data = new Uint8Array(size * size * 4);
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              const idx = (y * size + x) * 4;
+              const stripeX = Math.floor(x / 8) % 2 === 0;
+              const stripeY = Math.floor(y / 16) % 4 === 0;
+              if (stripeY) {
+                // 青蓝色横线
+                data[idx] = 17;
+                data[idx + 1] = 135;
+                data[idx + 2] = 155;
+              } else if (stripeX) {
+                // 深蓝竖条
+                data[idx] = 21;
+                data[idx + 1] = 54;
+                data[idx + 2] = 83;
+              } else {
+                // 浅米白底
+                data[idx] = 242;
+                data[idx + 1] = 246;
+                data[idx + 2] = 251;
+              }
+              data[idx + 3] = 255;
+            }
+          }
+          return { width: size, height: size, data };
+        }
+
+        function buildPixelIconData() {
+          // 16x16 清晰像素图标（火箭/箭头徽章，带不对称边界便于识别环绕与镜像）
+          const size = 16;
+          const data = new Uint8Array(size * size * 4);
+          const palette = {
+            0: [244, 248, 252], // 浅灰白底
+            1: [21, 54, 83], // 深蓝描边
+            2: [17, 135, 155], // 青蓝主体
+            3: [217, 119, 6], // 琥珀高亮
+            4: [199, 75, 90], // 红角标（方便辨认方向和镜像）
+          };
+          const grid = [
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4],
+            [1, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 0, 4],
+            [1, 0, 0, 0, 0, 0, 2, 3, 3, 2, 0, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 0, 2, 3, 3, 3, 3, 2, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 2, 2, 2, 1, 1, 2, 2, 2, 0, 0, 0, 1],
+            [1, 0, 0, 2, 2, 2, 1, 0, 0, 1, 2, 2, 2, 0, 0, 1],
+            [1, 0, 0, 0, 0, 2, 1, 0, 0, 1, 2, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 0, 2, 2, 1, 1, 2, 2, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 2, 2, 3, 2, 2, 3, 2, 2, 0, 0, 0, 1],
+            [1, 0, 0, 2, 2, 0, 3, 2, 2, 3, 0, 2, 2, 0, 0, 1],
+            [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+          ];
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              const col = palette[grid[size - 1 - y][x]];
+              const idx = (y * size + x) * 4;
+              data[idx] = col[0];
+              data[idx + 1] = col[1];
+              data[idx + 2] = col[2];
+              data[idx + 3] = 255;
+            }
+          }
+          return { width: size, height: size, data };
+        }
+
+        const textureSpecs = {
+          checker: buildCheckerData(256),
+          stripes: buildStripesData(256),
+          pixel: buildPixelIconData(),
+        };
+
+        // 为左右视口各自维护一个独立纹理对象（保证左右过滤参数互不干扰）
+        const texLeft = gl.createTexture();
+        const texRight = gl.createTexture();
+
+        function uploadTextureData(texObj, spec) {
+          gl.bindTexture(gl.TEXTURE_2D, texObj);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA,
+            spec.width,
+            spec.height,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            spec.data,
+          );
+          gl.generateMipmap(gl.TEXTURE_2D);
+        }
+
+        // =========================
+        // 4. 轻量 4×4 矩阵数学库
+        // =========================
+        function perspective(fovyRad, aspect, near, far) {
+          const f = 1.0 / Math.tan(fovyRad / 2);
+          const nf = 1 / (near - far);
+          return new Float32Array([
+            f / aspect,
+            0,
+            0,
+            0,
+            0,
+            f,
+            0,
+            0,
+            0,
+            0,
+            (far + near) * nf,
+            -1,
+            0,
+            0,
+            2 * far * near * nf,
+            0,
+          ]);
+        }
+
+        function lookAt(eye, center, up) {
+          let zx = eye[0] - center[0];
+          let zy = eye[1] - center[1];
+          let zz = eye[2] - center[2];
+          let len = Math.hypot(zx, zy, zz) || 1;
+          zx /= len;
+          zy /= len;
+          zz /= len;
+
+          let xx = up[1] * zz - up[2] * zy;
+          let xy = up[2] * zx - up[0] * zz;
+          let xz = up[0] * zy - up[1] * zx;
+          len = Math.hypot(xx, xy, xz) || 1;
+          xx /= len;
+          xy /= len;
+          xz /= len;
+
+          const yx = zy * xz - zz * xy;
+          const yy = zz * xx - zx * xz;
+          const yz = zx * xy - zy * xx;
+
+          return new Float32Array([
+            xx,
+            yx,
+            zx,
+            0,
+            xy,
+            yy,
+            zy,
+            0,
+            xz,
+            yz,
+            zz,
+            0,
+            -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+            -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+            -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+            1,
+          ]);
+        }
+
+        function multiplyMat4(a, b) {
+          const out = new Float32Array(16);
+          for (let c = 0; c < 4; c++) {
+            for (let r = 0; r < 4; r++) {
+              out[c * 4 + r] =
+                a[0 * 4 + r] * b[c * 4 + 0] +
+                a[1 * 4 + r] * b[c * 4 + 1] +
+                a[2 * 4 + r] * b[c * 4 + 2] +
+                a[3 * 4 + r] * b[c * 4 + 3];
+            }
+          }
+          return out;
+        }
+
+        // =========================
+        // 5. 状态管理与 UI 绑定
+        // =========================
+        const state = {
+          texKey: 'checker',
+          tileScale: 12.0,
+          distance: 4.2,
+          tiltDeg: 18,
+          yawDeg: 0,
+          magFilter: 'LINEAR',
+          mipmapEnabled: true,
+          minFilter: 'LINEAR_MIPMAP_LINEAR',
+          wrapS: 'REPEAT',
+          wrapT: 'REPEAT',
+          baselineMode: 'nearest_nomip',
+        };
+
+        const el = {
+          selTexture: document.getElementById('sel-texture'),
+          rngTile: document.getElementById('rng-tile'),
+          valTile: document.getElementById('val-tile'),
+          rngDist: document.getElementById('rng-dist'),
+          valDist: document.getElementById('val-dist'),
+          rngTilt: document.getElementById('rng-tilt'),
+          valTilt: document.getElementById('val-tilt'),
+          selMag: document.getElementById('sel-mag'),
+          btnMipmap: document.getElementById('btn-mipmap'),
+          selMin: document.getElementById('sel-min'),
+          selWrapS: document.getElementById('sel-wrap-s'),
+          selWrapT: document.getElementById('sel-wrap-t'),
+          selBaseline: document.getElementById('sel-baseline'),
+          leftBadge: document.getElementById('left-badge'),
+          rightBadge: document.getElementById('right-badge'),
+          texSizeBadge: document.getElementById('tex-size-badge'),
+          paramReadout: document.getElementById('param-readout'),
+          explainTitle: document.getElementById('explain-title'),
+          explainText: document.getElementById('explain-text'),
+          presetBtns: document.querySelectorAll('.preset-btn'),
+        };
+
+        function refreshTextures() {
+          const spec = textureSpecs[state.texKey];
+          uploadTextureData(texLeft, spec);
+          uploadTextureData(texRight, spec);
+          const mipLevels = Math.floor(Math.log2(spec.width)) + 1;
+          el.texSizeBadge.textContent = `纹理尺寸：${spec.width} × ${spec.height} px (${mipLevels}级Mip)`;
+        }
+
+        function applyTextureParams() {
+          // 左视口：基准对照
+          gl.bindTexture(gl.TEXTURE_2D, texLeft);
+          const baseFilter = state.baselineMode === 'nearest_nomip' ? gl.NEAREST : gl.LINEAR;
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, baseFilter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, baseFilter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+
+          // 右视口：实验组（若关闭 Mipmap，则强制回退为非 Mipmap 模式）
+          gl.bindTexture(gl.TEXTURE_2D, texRight);
+          let effectiveMin = state.minFilter;
+          if (!state.mipmapEnabled) {
+            effectiveMin = state.minFilter.startsWith('LINEAR') ? 'LINEAR' : 'NEAREST';
+          }
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl[state.magFilter]);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl[effectiveMin]);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl[state.wrapS]);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl[state.wrapT]);
+
+          updateLabels(effectiveMin);
+        }
+
+        function updateLabels(effectiveMin) {
+          const spec = textureSpecs[state.texKey];
+          const mipLevels = Math.floor(Math.log2(spec.width)) + 1;
+
+          el.valTile.textContent = state.tileScale.toFixed(1) + '×';
+          el.valDist.textContent = state.distance.toFixed(1);
+          el.valTilt.textContent = state.tiltDeg + '°';
+
+          el.leftBadge.textContent =
+            state.baselineMode === 'nearest_nomip' ? 'NEAREST · 无 Mipmap' : 'LINEAR · 无 Mipmap';
+          el.rightBadge.textContent = `${state.magFilter} / ${effectiveMin}`;
+
+          el.paramReadout.innerHTML =
+            `纹理尺寸: ${spec.width}×${spec.height} | Mip链: ${state.mipmapEnabled ? mipLevels + '级已启用' : '已关闭'}<br>` +
+            `MAG: ${state.magFilter} | MIN: ${effectiveMin}<br>` +
+            `WRAP_S: ${state.wrapS} | WRAP_T: ${state.wrapT}`;
+
+          // 动态机理解释
+          if (state.distance <= 1.6 && state.texKey === 'pixel') {
+            el.explainTitle.textContent = '当前观察要点：近距离纹理放大（Magnification）';
+            el.explainText.textContent =
+              `多个屏幕像素落在同一个纹素内，此时由 TEXTURE_MAG_FILTER 决定画质。右视口当前为 ${state.magFilter}：` +
+              (state.magFilter === 'NEAREST'
+                ? '保留清晰锐利的像素方块边界（适合像素画）。'
+                : '对四邻纹素进行双线性插值混合，边缘呈现平滑渐变。');
+          } else if (state.wrapS !== 'REPEAT' || state.wrapT !== 'REPEAT') {
+            el.explainTitle.textContent = '当前观察要点：UV 超出 [0, 1] 的环绕映射';
+            el.explainText.textContent = `当前 UV 平铺为 ${state.tileScale.toFixed(1)}×（超出 [0,1] 区间）。左视口保持 REPEAT 周期重复，右视口设为 S=${state.wrapS} / T=${state.wrapT}，可在地面外侧直接观察镜像翻转或边缘夹取色带。`;
+          } else if (state.mipmapEnabled && effectiveMin.includes('MIPMAP')) {
+            el.explainTitle.textContent = '当前观察要点：远距离缩小走样与 Mipmap 预过滤';
+            el.explainText.textContent = `斜地面远处一个屏幕像素覆盖大量高频纹素。左视口无 Mipmap 出现摩尔纹；右视口采用 ${effectiveMin}，在预过滤的低分辨率层级上采样，显著抑制远处闪烁与杂波。`;
+          } else {
+            el.explainTitle.textContent = '当前观察要点：未启用 Mipmap 的缩小采样对比';
+            el.explainText.textContent =
+              '右视口当前未启用 Mipmap 过滤，远距离高频区域仅抽取少量原始纹素，容易出现摩尔纹与闪烁；开启 Mipmap 并选择 LINEAR_MIPMAP_LINEAR 即可明显改善。';
+          }
+        }
+
+        function syncUIControls() {
+          el.selTexture.value = state.texKey;
+          el.rngTile.value = state.tileScale;
+          el.rngDist.value = state.distance;
+          el.rngTilt.value = state.tiltDeg;
+          el.selMag.value = state.magFilter;
+          el.selMin.value = state.minFilter;
+          el.selWrapS.value = state.wrapS;
+          el.selWrapT.value = state.wrapT;
+          el.selBaseline.value = state.baselineMode;
+
+          el.btnMipmap.textContent = state.mipmapEnabled ? '已开启' : '已关闭';
+          el.btnMipmap.classList.toggle('on', state.mipmapEnabled);
+
+          // 禁用或恢复 Mipmap 选项以提示学生
+          Array.from(el.selMin.options).forEach((opt) => {
+            if (opt.value.includes('MIPMAP')) {
+              opt.disabled = !state.mipmapEnabled;
+            }
+          });
+          if (!state.mipmapEnabled && state.minFilter.includes('MIPMAP')) {
+            el.selMin.value = state.minFilter.startsWith('LINEAR') ? 'LINEAR' : 'NEAREST';
+          }
+        }
+
+        // 绑定控件事件
+        el.selTexture.addEventListener('change', (e) => {
+          state.texKey = e.target.value;
+          refreshTextures();
+          applyTextureParams();
+        });
+        el.rngTile.addEventListener('input', (e) => {
+          state.tileScale = parseFloat(e.target.value);
+          applyTextureParams();
+        });
+        el.rngDist.addEventListener('input', (e) => {
+          state.distance = parseFloat(e.target.value);
+          applyTextureParams();
+        });
+        el.rngTilt.addEventListener('input', (e) => {
+          state.tiltDeg = parseInt(e.target.value, 10);
+          applyTextureParams();
+        });
+        el.selMag.addEventListener('change', (e) => {
+          state.magFilter = e.target.value;
+          applyTextureParams();
+        });
+        el.selMin.addEventListener('change', (e) => {
+          state.minFilter = e.target.value;
+          if (state.minFilter.includes('MIPMAP')) {
+            state.mipmapEnabled = true;
+          }
+          syncUIControls();
+          applyTextureParams();
+        });
+        el.btnMipmap.addEventListener('click', () => {
+          state.mipmapEnabled = !state.mipmapEnabled;
+          if (state.mipmapEnabled && !state.minFilter.includes('MIPMAP')) {
+            state.minFilter = 'LINEAR_MIPMAP_LINEAR';
+          }
+          syncUIControls();
+          applyTextureParams();
+        });
+        el.selWrapS.addEventListener('change', (e) => {
+          state.wrapS = e.target.value;
+          applyTextureParams();
+        });
+        el.selWrapT.addEventListener('change', (e) => {
+          state.wrapT = e.target.value;
+          applyTextureParams();
+        });
+        el.selBaseline.addEventListener('change', (e) => {
+          state.baselineMode = e.target.value;
+          applyTextureParams();
+        });
+
+        // 教学预设按钮
+        function applyPreset(name) {
+          el.presetBtns.forEach((b) => b.classList.toggle('active', b.dataset.preset === name));
+          if (name === 'alias') {
+            Object.assign(state, {
+              texKey: 'checker',
+              tileScale: 12.0,
+              distance: 4.2,
+              tiltDeg: 18,
+              yawDeg: 0,
+              magFilter: 'LINEAR',
+              mipmapEnabled: true,
+              minFilter: 'LINEAR_MIPMAP_LINEAR',
+              wrapS: 'REPEAT',
+              wrapT: 'REPEAT',
+              baselineMode: 'nearest_nomip',
+            });
+          } else if (name === 'mag') {
+            Object.assign(state, {
+              texKey: 'pixel',
+              tileScale: 2.0,
+              distance: 1.1,
+              tiltDeg: 58,
+              yawDeg: 0,
+              magFilter: 'LINEAR',
+              mipmapEnabled: true,
+              minFilter: 'LINEAR_MIPMAP_LINEAR',
+              wrapS: 'REPEAT',
+              wrapT: 'REPEAT',
+              baselineMode: 'nearest_nomip',
+            });
+          } else if (name === 'wrap') {
+            Object.assign(state, {
+              texKey: 'pixel',
+              tileScale: 4.0,
+              distance: 3.4,
+              tiltDeg: 42,
+              yawDeg: 0,
+              magFilter: 'NEAREST',
+              mipmapEnabled: false,
+              minFilter: 'NEAREST',
+              wrapS: 'MIRRORED_REPEAT',
+              wrapT: 'CLAMP_TO_EDGE',
+              baselineMode: 'nearest_nomip',
+            });
+          }
+          syncUIControls();
+          refreshTextures();
+          applyTextureParams();
+        }
+
+        el.presetBtns.forEach((btn) => {
+          btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+        });
+
+        // 鼠标与触摸拖拽旋转、滚轮缩放
+        let dragging = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        canvas.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          state.yawDeg = (state.yawDeg + dx * 0.35) % 360;
+          state.tiltDeg = Math.max(6, Math.min(82, Math.round(state.tiltDeg + dy * 0.25)));
+          syncUIControls();
+          applyTextureParams();
+        });
+
+        canvas.addEventListener('pointerup', () => {
+          dragging = false;
+        });
+        canvas.addEventListener('pointercancel', () => {
+          dragging = false;
+        });
+
+        canvas.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            state.distance = Math.max(
+              0.8,
+              Math.min(9.0, +(state.distance + e.deltaY * 0.003).toFixed(1)),
+            );
+            syncUIControls();
+            applyTextureParams();
+          },
+          { passive: false },
+        );
+
+        // =========================
+        // 6. 渲染循环（双视口同步绘制）
+        // =========================
+        function resizeCanvas() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const rect = canvas.getBoundingClientRect();
+          const w = Math.max(2, Math.floor(rect.width * dpr));
+          const h = Math.max(2, Math.floor(rect.height * dpr));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+        }
+
+        function render() {
+          resizeCanvas();
+
+          const halfW = Math.floor(canvas.width / 2);
+          const fullH = canvas.height;
+          const aspect = Math.max(0.1, halfW / fullH);
+
+          const tiltRad = (state.tiltDeg * Math.PI) / 180;
+          const yawRad = (state.yawDeg * Math.PI) / 180;
+          const r = state.distance;
+          const eye = [
+            r * Math.cos(tiltRad) * Math.sin(yawRad),
+            r * Math.sin(tiltRad),
+            r * Math.cos(tiltRad) * Math.cos(yawRad),
+          ];
+
+          const proj = perspective((48 * Math.PI) / 180, aspect, 0.05, 50.0);
+          const view = lookAt(eye, [0, 0, 0], [0, 1, 0]);
+          const mvp = multiplyMat4(proj, view);
+
+          gl.enable(gl.DEPTH_TEST);
+          gl.enable(gl.SCISSOR_TEST);
+
+          gl.useProgram(program);
+          gl.bindVertexArray(vao);
+          gl.uniformMatrix4fv(uMVPLoc, false, mvp);
+          gl.uniform1f(uUVScaleLoc, state.tileScale);
+          gl.uniform1i(uSamplerLoc, 0);
+          gl.activeTexture(gl.TEXTURE0);
+
+          // 左视口：基准
+          gl.viewport(0, 0, halfW, fullH);
+          gl.scissor(0, 0, halfW, fullH);
+          gl.clearColor(0.95, 0.97, 0.99, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.bindTexture(gl.TEXTURE_2D, texLeft);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+          // 右视口：实验配置
+          const rightW = canvas.width - halfW;
+          gl.viewport(halfW, 0, rightW, fullH);
+          gl.scissor(halfW, 0, rightW, fullH);
+          gl.clearColor(0.95, 0.97, 0.99, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.bindTexture(gl.TEXTURE_2D, texRight);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+          gl.disable(gl.SCISSOR_TEST);
+          requestAnimationFrame(render);
+        }
+
+        // 初始化并启动
+        applyPreset('alias');
+        requestAnimationFrame(render);
+      })();
+    </script>
+  </body>
+</html>

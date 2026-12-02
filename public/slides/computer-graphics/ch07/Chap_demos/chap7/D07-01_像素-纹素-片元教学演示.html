@@ -1,0 +1,1602 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>计算机图形学：纹素、连续纹理采样与片元颜色教学Demo</title>
+    <style>
+      /* 视觉配色与布局变量 */
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --navy-primary: #153653;
+        --slate-secondary: #597083;
+        --cyan-accent: #11879b;
+        --cyan-light: #e6f4f7;
+        --green-center: #10b981;
+        --amber-sample: #d97706;
+        --border-light: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Roboto,
+          sans-serif;
+        --font-mono:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        background-color: var(--bg-page);
+        color: var(--navy-primary);
+        line-height: 1.45;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* 顶部共享控件栏 */
+      header.controls-bar {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border-light);
+        padding: 12px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px 20px;
+      }
+
+      .app-title {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        letter-spacing: 0.3px;
+        margin-right: 12px;
+      }
+
+      .controls-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px 22px;
+      }
+
+      .ctrl-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 18px;
+        font-weight: 500;
+        transition: opacity 0.2s;
+      }
+
+      .ctrl-item.disabled-ctrl {
+        opacity: 0.45;
+      }
+
+      .ctrl-item label {
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .unused-tag {
+        font-size: 13px;
+        color: var(--amber-sample);
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        padding: 1px 6px;
+        border-radius: 4px;
+        display: none;
+      }
+
+      .ctrl-item.disabled-ctrl .unused-tag {
+        display: inline-block;
+      }
+
+      select,
+      input[type='number'],
+      button {
+        font-family: inherit;
+        font-size: 17px;
+        color: var(--navy-primary);
+        background: #ffffff;
+        border: 1.5px solid var(--border-light);
+        border-radius: 6px;
+        padding: 4px 10px;
+        outline: none;
+        transition:
+          border-color 0.15s,
+          background-color 0.15s;
+      }
+
+      select:focus,
+      input[type='number']:focus,
+      button:hover {
+        border-color: var(--cyan-accent);
+      }
+
+      input[type='color'] {
+        width: 40px;
+        height: 32px;
+        border: 1.5px solid var(--border-light);
+        border-radius: 6px;
+        padding: 2px;
+        background: #ffffff;
+        cursor: pointer;
+      }
+
+      input[type='range'] {
+        width: 110px;
+        accent-color: var(--cyan-accent);
+        cursor: pointer;
+      }
+
+      .mono-num {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+
+      .val-readout {
+        min-width: 54px;
+        display: inline-block;
+        text-align: right;
+        color: var(--cyan-accent);
+        font-size: 18px;
+      }
+
+      button.btn-reset {
+        background: var(--cyan-light);
+        color: var(--navy-primary);
+        border-color: var(--cyan-accent);
+        font-weight: 600;
+        cursor: pointer;
+        padding: 5px 14px;
+      }
+
+      button.btn-reset:hover {
+        background: var(--cyan-accent);
+        color: #ffffff;
+      }
+
+      /* 主体三栏网格 */
+      main.three-columns {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        padding: 18px 24px;
+        flex: 1;
+        max-width: 1920px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      @media (max-width: 1180px) {
+        main.three-columns {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      section.panel-card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 16px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .panel-title {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        width: 100%;
+        text-align: left;
+        margin-bottom: 4px;
+      }
+
+      .panel-subtitle {
+        font-size: 16px;
+        color: var(--slate-secondary);
+        width: 100%;
+        text-align: left;
+        margin-bottom: 14px;
+      }
+
+      /* 正方形画布外容器：包含坐标轴标签 */
+      .canvas-stage-wrapper {
+        width: 100%;
+        max-width: 390px;
+        aspect-ratio: 1 / 1;
+        position: relative;
+        margin: 4px 0 14px;
+      }
+
+      canvas.stage-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+
+      /* 参数与颜色读数区 */
+      .readout-box {
+        width: 100%;
+        border-top: 1.5px solid var(--border-light);
+        padding-top: 12px;
+        font-size: 17px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .data-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .data-label {
+        color: var(--slate-secondary);
+        font-weight: 500;
+      }
+
+      .data-value {
+        color: var(--navy-primary);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .swatch {
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        border-radius: 4px;
+        border: 1.5px solid #94a3b8;
+        vertical-align: middle;
+        flex-shrink: 0;
+      }
+
+      .coord-inputs {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        justify-content: space-between;
+        background: var(--bg-page);
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--border-light);
+      }
+
+      .coord-inputs label {
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .coord-inputs input[type='number'] {
+        width: 96px;
+        font-family: var(--font-mono);
+        font-size: 17px;
+        padding: 3px 6px;
+      }
+
+      /* 四邻域表格 */
+      table.neighbors-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 16px;
+        margin-top: 4px;
+      }
+
+      table.neighbors-table th,
+      table.neighbors-table td {
+        border: 1px solid var(--border-light);
+        padding: 4px 6px;
+        text-align: center;
+      }
+
+      table.neighbors-table th {
+        background: var(--bg-page);
+        color: var(--navy-primary);
+        font-weight: 600;
+      }
+
+      .clamp-badge {
+        font-size: 12px;
+        color: var(--amber-sample);
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        border-radius: 3px;
+        padding: 0 4px;
+        margin-left: 3px;
+      }
+
+      .notice-banner {
+        font-size: 16px;
+        color: var(--amber-sample);
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-weight: 500;
+      }
+
+      .info-hint {
+        font-size: 16px;
+        color: var(--slate-secondary);
+        line-height: 1.4;
+      }
+
+      /* 底部计算说明与可折叠公式区 */
+      footer.bottom-notes {
+        background: var(--bg-card);
+        border-top: 2px solid var(--border-light);
+        padding: 12px 24px 18px;
+        margin-top: auto;
+      }
+
+      .formula-summary-bar {
+        max-width: 1920px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        font-size: 17px;
+      }
+
+      details.formula-details {
+        max-width: 1920px;
+        margin: 10px auto 0;
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        background: var(--bg-page);
+        padding: 10px 16px;
+      }
+
+      details.formula-details summary {
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--cyan-accent);
+        cursor: pointer;
+        outline: none;
+      }
+
+      .formula-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        gap: 16px;
+        margin-top: 12px;
+        font-size: 16px;
+      }
+
+      .formula-card {
+        background: #ffffff;
+        border: 1px solid var(--border-light);
+        border-radius: 6px;
+        padding: 12px;
+      }
+
+      .formula-card h4 {
+        font-size: 17px;
+        margin-bottom: 6px;
+        color: var(--navy-primary);
+      }
+
+      .formula-card code {
+        display: block;
+        font-family: var(--font-mono);
+        background: #f1f5f9;
+        padding: 8px;
+        border-radius: 4px;
+        margin-top: 6px;
+        white-space: pre-wrap;
+        font-size: 15px;
+        color: #0f172a;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 顶部共享控件 -->
+    <header class="controls-bar">
+      <div class="app-title">纹理映射流水线：纹素 → 连续采样 → 片元输出</div>
+
+      <div class="controls-group">
+        <!-- 纹理图案 -->
+        <div class="ctrl-item">
+          <label for="ctrl-pattern">纹理图案：</label>
+          <select id="ctrl-pattern">
+            <option value="checker">棋盘 (8×8)</option>
+            <option value="gradient">坐标渐变</option>
+            <option value="quadrants">四色分区</option>
+          </select>
+        </div>
+
+        <!-- 过滤方式 -->
+        <div class="ctrl-item">
+          <label for="ctrl-filter">过滤方式：</label>
+          <select id="ctrl-filter">
+            <option value="bilinear" selected>双线性 (Bilinear)</option>
+            <option value="nearest">最近邻 (Nearest)</option>
+          </select>
+        </div>
+
+        <!-- 显示模式 -->
+        <div class="ctrl-item">
+          <label for="ctrl-mode">显示模式：</label>
+          <select id="ctrl-mode">
+            <option value="texture" selected>仅纹理 (C = T)</option>
+            <option value="material">仅材质 (C = M)</option>
+            <option value="modulated">纹理×漫反射 (C = T⊙M·d)</option>
+          </select>
+        </div>
+
+        <!-- 材质颜色 -->
+        <div class="ctrl-item" id="wrap-mat-color">
+          <label for="ctrl-mat-color">材质颜色：</label>
+          <input type="color" id="ctrl-mat-color" value="#78B7CB" />
+          <span class="mono-num" id="disp-mat-hex">#78B7CB</span>
+          <span class="unused-tag">不参与当前输出</span>
+        </div>
+
+        <!-- 漫反射系数 kd -->
+        <div class="ctrl-item" id="wrap-kd">
+          <label for="ctrl-kd">漫反射系数 k<sub>d</sub>：</label>
+          <input type="range" id="ctrl-kd" min="0" max="1" step="0.01" value="0.80" />
+          <span class="mono-num val-readout" id="disp-kd">0.80</span>
+          <span class="unused-tag">不参与当前输出</span>
+        </div>
+
+        <!-- N·L -->
+        <div class="ctrl-item" id="wrap-ndotl">
+          <label for="ctrl-ndotl">N·L：</label>
+          <input type="range" id="ctrl-ndotl" min="-1" max="1" step="0.01" value="0.75" />
+          <span class="mono-num val-readout" id="disp-ndotl">0.75</span>
+          <span class="unused-tag">不参与当前输出</span>
+        </div>
+
+        <!-- 重置按钮 -->
+        <button type="button" class="btn-reset" id="btn-reset">重置</button>
+      </div>
+    </header>
+
+    <!-- 三栏并排教学展示区 -->
+    <main class="three-columns">
+      <!-- 左栏：纹理数据：8×8纹素 -->
+      <section class="panel-card">
+        <h2 class="panel-title">纹理数据：8×8纹素</h2>
+        <p class="panel-subtitle">
+          点击或触摸任意方格，定位到该纹素精确中心 ((i+0.5)/8, (j+0.5)/8)
+        </p>
+
+        <div class="canvas-stage-wrapper">
+          <canvas id="canvas-texels" class="stage-canvas"></canvas>
+        </div>
+
+        <div class="readout-box">
+          <div class="data-row">
+            <span class="data-label">当前所在纹素下标 (i, j)：</span>
+            <span class="data-value mono-num" id="read-texel-ij">(2, 4)</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">该纹素中心坐标 (s<sub>c</sub>, t<sub>c</sub>)：</span>
+            <span class="data-value mono-num" id="read-texel-center">(0.3125, 0.5625)</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">所在纹素线性 RGB：</span>
+            <span class="data-value mono-num">
+              <span class="swatch" id="swatch-texel"></span>
+              <span id="read-texel-rgb">(0.000, 0.000, 0.000)</span>
+            </span>
+          </div>
+          <p class="info-hint">
+            说明：坐标落入该方格仅代表整数定位；双线性过滤会同时混合周围四个邻域纹素。
+          </p>
+        </div>
+      </section>
+
+      <!-- 中央：连续坐标：采样位置 -->
+      <section class="panel-card">
+        <h2 class="panel-title">连续坐标：采样位置</h2>
+        <p class="panel-subtitle">拖动琥珀色十字或输入精确 (s, t) 坐标，观察连续映射与四邻域权重</p>
+
+        <div class="canvas-stage-wrapper">
+          <canvas id="canvas-sample" class="stage-canvas"></canvas>
+        </div>
+
+        <div class="readout-box">
+          <div class="coord-inputs">
+            <label
+              >s: <input type="number" id="input-s" min="0" max="1" step="0.005" value="0.36"
+            /></label>
+            <label
+              >t: <input type="number" id="input-t" min="0" max="1" step="0.005" value="0.61"
+            /></label>
+            <span
+              class="mono-num"
+              style="font-size: 15px; color: var(--slate-secondary)"
+              id="read-xy-cont"
+              >x=2.38, y=4.38</span
+            >
+          </div>
+
+          <div id="nearest-notice" class="notice-banner" style="display: none">
+            当前输出使用最近邻；四邻域权重仅供对照。
+          </div>
+
+          <table class="neighbors-table">
+            <thead>
+              <tr>
+                <th>邻域</th>
+                <th>读取下标 (CLAMP)</th>
+                <th>颜色</th>
+                <th>线性 RGB</th>
+                <th>权重</th>
+              </tr>
+            </thead>
+            <tbody id="neighbors-tbody">
+              <!-- 由 JS 动态刷新 -->
+            </tbody>
+            <tfoot>
+              <tr>
+                <th colspan="4" style="text-align: right">权重总和 Σw：</th>
+                <th class="mono-num" id="read-weight-sum">1.0000</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- 右栏：纹理矩形：片元输出 -->
+      <section class="panel-card">
+        <h2 class="panel-title">纹理矩形：片元输出</h2>
+        <p class="panel-subtitle">
+          覆盖完整 UV [0,1]² 的二维矩形；支持拖动绿色高亮片元标记联动采样
+        </p>
+
+        <div class="canvas-stage-wrapper">
+          <canvas id="canvas-fragment" class="stage-canvas"></canvas>
+        </div>
+
+        <div class="readout-box">
+          <div class="data-row">
+            <span class="data-label">当前 UV / 采样纹理色 T (线性)：</span>
+            <span class="data-value mono-num">
+              <span id="read-frag-uv">(0.360, 0.610)</span>
+              <span class="swatch" id="swatch-T"></span>
+              <span id="read-frag-T">(0.000, 0.000, 0.000)</span>
+            </span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">材质色 M (线性) / 漫反射因子 d：</span>
+            <span class="data-value mono-num">
+              <span class="swatch" id="swatch-M"></span>
+              <span id="read-frag-M">(0.188, 0.473, 0.597)</span>
+              <span>| d=<strong id="read-frag-d">0.600</strong></span>
+            </span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">最终输出线性 RGB：</span>
+            <span class="data-value mono-num" id="read-frag-linear">(0.000, 0.000, 0.000)</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">最终显示 sRGB8 (0~255)：</span>
+            <span class="data-value mono-num">
+              <span class="swatch" id="swatch-final"></span>
+              <strong id="read-frag-srgb8">(0, 0, 0)</strong>
+            </span>
+          </div>
+          <p class="info-hint">高亮方框表示采样／片元位置，不代表一个纹素对应一个屏幕像素。</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部公式总结与折叠详情 -->
+    <footer class="bottom-notes">
+      <div class="formula-summary-bar">
+        <div>
+          <strong>当前片元计算管线：</strong>
+          <span id="active-formula-desc" class="mono-num" style="color: var(--cyan-accent)"
+            >仅纹理：C = T（直接输出过滤后的线性纹理色并编码为 sRGB）</span
+          >
+        </div>
+        <div style="color: var(--slate-secondary)">
+          边界规则：<code>CLAMP_TO_EDGE</code> | 颜色管线：<code
+            >Linear RGB 计算 → sRGB 显示编码</code
+          >
+        </div>
+      </div>
+
+      <details class="formula-details">
+        <summary>展开／收起：采样公式与核心代码实现说明</summary>
+        <div class="formula-grid">
+          <div class="formula-card">
+            <h4>1. 坐标系与纹素中心约定</h4>
+            <p>
+              纹理尺寸 N = 8，原点在左下角，s 向右、t 向上。0 和 1 是纹理边界，首末纹素中心位于
+              0.0625 与 0.9375：
+            </p>
+            <code
+              >(s_c, t_c) = ((i + 0.5) / 8, (j + 0.5) / 8), i,j ∈ {0..7} Canvas 屏幕缓冲像素中心
+              (px, py) 映射至连续 UV： s = (px + 0.5) / W, t = 1.0 - (py + 0.5) / H</code
+            >
+          </div>
+          <div class="formula-card">
+            <h4>2. 最近邻 vs 双线性过滤 (CLAMP_TO_EDGE)</h4>
+            <p>双线性过滤先计算未钳制的连续索引与分数权重，再对四邻域下标分别钳制到 [0, 7]：</p>
+            <code
+              >// 最近邻： i = clamp(floor(8 * s), 0, 7), j = clamp(floor(8 * t), 0, 7) // 双线性：
+              x = 8 * s - 0.5, y = 8 * t - 0.5 i0 = floor(x), j0 = floor(y) a = x - i0, b = y - j0 T
+              = (1-a)(1-b)·C[clamp(i0), clamp(j0)] + a(1-b)·C[clamp(i0+1), clamp(j0)] +
+              (1-a)b·C[clamp(i0), clamp(j0+1)] + a·b·C[clamp(i0+1), clamp(j0+1)]</code
+            >
+          </div>
+          <div class="formula-card">
+            <h4>3. 片元着色与颜色空间转换</h4>
+            <p>所有插值与乘法均在线性 RGB 空间完成，最终显示前执行标准 sRGB 传递函数编码：</p>
+            <code
+              >d = kd * max(N_dot_L, 0.0) // 仅材质: C = M | 仅纹理: C = T | 纹理×漫反射: C = T ⊙ M
+              * d linearToSrgb(c): return (c <= 0.0031308) ? 12.92 * c : 1.055 * pow(c, 1/2.4) -
+              0.055</code
+            >
+          </div>
+        </div>
+      </details>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =========================================================================
+        // 1. 颜色空间转换工具 (严格区分 Linear RGB 与 Display sRGB)
+        // =========================================================================
+
+        /**
+         * 将单个 sRGB 分量 [0, 1] 解码为线性 RGB [0, 1]
+         */
+        function srgbToLinearChannel(c) {
+          if (c <= 0.04045) {
+            return c / 12.92;
+          }
+          return Math.pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        /**
+         * 将单个线性 RGB 分量 [0, 1] 编码为 sRGB [0, 1]
+         */
+        function linearToSrgbChannel(c) {
+          const clamped = Math.max(0, Math.min(1, c));
+          if (clamped <= 0.0031308) {
+            return 12.92 * clamped;
+          }
+          return 1.055 * Math.pow(clamped, 1.0 / 2.4) - 0.055;
+        }
+
+        /**
+         * 线性 RGB 三元组 -> 显示用 sRGB 8位整数 [0..255]
+         */
+        function linearToSrgb8(rgb) {
+          return [
+            Math.round(linearToSrgbChannel(rgb[0]) * 255),
+            Math.round(linearToSrgbChannel(rgb[1]) * 255),
+            Math.round(linearToSrgbChannel(rgb[2]) * 255),
+          ];
+        }
+
+        /**
+         * 线性 RGB -> CSS rgb(...) 字符串（确保与 Canvas 像素一致）
+         */
+        function linearToCssRgb(rgb) {
+          const [r, g, b] = linearToSrgb8(rgb);
+          return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        /**
+         * Hex 颜色字符串 (#RRGGBB) -> 线性 RGB 三元组
+         */
+        function hexToLinearRgb(hex) {
+          const clean = hex.replace('#', '');
+          const r = parseInt(clean.substring(0, 2), 16) / 255;
+          const g = parseInt(clean.substring(2, 4), 16) / 255;
+          const b = parseInt(clean.substring(4, 6), 16) / 255;
+          return [srgbToLinearChannel(r), srgbToLinearChannel(g), srgbToLinearChannel(b)];
+        }
+
+        function clamp(val, min, max) {
+          return Math.max(min, Math.min(max, val));
+        }
+
+        // =========================================================================
+        // 2. 全局教学状态与程序化 8×8 纹理生成 (存储为线性 RGB)
+        // =========================================================================
+
+        const TEX_SIZE = 8;
+
+        const DEFAULT_STATE = {
+          pattern: 'checker', // 'checker' | 'gradient' | 'quadrants'
+          filter: 'bilinear', // 'bilinear' | 'nearest'
+          mode: 'texture', // 'texture' | 'material' | 'modulated'
+          matHex: '#78B7CB',
+          kd: 0.8,
+          ndotl: 0.75,
+          s: 0.36,
+          t: 0.61,
+        };
+
+        const state = { ...DEFAULT_STATE };
+
+        // 存储 8x8 = 64 个纹素的线性 RGB 数组: texels[j * 8 + i] = [r, g, b]
+        // j=0 为最底行 (t 靠近 0)，i=0 为最左列 (s 靠近 0)
+        let texelsLinear = new Array(TEX_SIZE * TEX_SIZE);
+
+        /**
+         * 根据当前图案生成 8×8 线性 RGB 纹理数据
+         */
+        function rebuildTextureData() {
+          // 预设的几个教学标准色 (由 sRGB 转换到线性空间存储)
+          const cLight = hexToLinearRgb('#F1F5F9'); // 浅灰白
+          const cCyan = hexToLinearRgb('#11879B'); // 教学主题青蓝
+          const cNavy = hexToLinearRgb('#1D4E78'); // 深海蓝
+          const cAmber = hexToLinearRgb('#E59524'); // 琥珀金
+          const cGreen = hexToLinearRgb('#239B6E'); // 翠绿
+
+          for (let j = 0; j < TEX_SIZE; j++) {
+            for (let i = 0; i < TEX_SIZE; i++) {
+              const idx = j * TEX_SIZE + i;
+              // 纹素中心归一化坐标
+              const sc = (i + 0.5) / TEX_SIZE;
+              const tc = (j + 0.5) / TEX_SIZE;
+
+              if (state.pattern === 'checker') {
+                // 棋盘格：浅色与青蓝交替
+                const isEven = (i + j) % 2 === 0;
+                texelsLinear[idx] = isEven ? [...cCyan] : [...cLight];
+              } else if (state.pattern === 'gradient') {
+                // 坐标渐变：直接在线性空间由 (sc, tc) 构造平滑色彩场
+                texelsLinear[idx] = [0.08 + 0.82 * sc, 0.15 + 0.72 * tc, 0.78 - 0.58 * sc];
+              } else if (state.pattern === 'quadrants') {
+                // 四色分区：便于观察 2×2 边界与十字交界处的双线性混合
+                if (i < 4 && j >= 4) {
+                  texelsLinear[idx] = [...cCyan]; // 左上
+                } else if (i >= 4 && j >= 4) {
+                  texelsLinear[idx] = [...cAmber]; // 右上
+                } else if (i < 4 && j < 4) {
+                  texelsLinear[idx] = [...cNavy]; // 左下
+                } else {
+                  texelsLinear[idx] = [...cGreen]; // 右下
+                }
+              }
+            }
+          }
+        }
+
+        // =========================================================================
+        // 3. 核心采样、过滤与片元输出计算 (严格遵循统一公式)
+        // =========================================================================
+
+        /**
+         * 计算连续坐标 (s, t) 下的采样详情（包含最近邻、双线性及四邻域权重）
+         */
+        function evaluateSampling(s, t) {
+          // 1. 最近邻下标：floor(8*s) 钳制到 [0, 7]
+          const ni = clamp(Math.floor(TEX_SIZE * s), 0, TEX_SIZE - 1);
+          const nj = clamp(Math.floor(TEX_SIZE * t), 0, TEX_SIZE - 1);
+          const nearestColor = texelsLinear[nj * TEX_SIZE + ni];
+
+          // 2. 双线性映射：以纹素中心为整数格点
+          const x = TEX_SIZE * s - 0.5;
+          const y = TEX_SIZE * t - 0.5;
+          const i0 = Math.floor(x);
+          const j0 = Math.floor(y);
+          const a = x - i0;
+          const b = y - j0;
+
+          // 先计算未钳制的四邻域坐标与标准权重
+          const rawNeighbors = [
+            { name: 'C00 (左下)', rawI: i0, rawJ: j0, w: (1 - a) * (1 - b) },
+            { name: 'C10 (右下)', rawI: i0 + 1, rawJ: j0, w: a * (1 - b) },
+            { name: 'C01 (左上)', rawI: i0, rawJ: j0 + 1, w: (1 - a) * b },
+            { name: 'C11 (右上)', rawI: i0 + 1, rawJ: j0 + 1, w: a * b },
+          ];
+
+          const bilinearColor = [0, 0, 0];
+          let weightSum = 0;
+
+          const neighbors = rawNeighbors.map((item) => {
+            // CLAMP_TO_EDGE 边界规则：将读取下标分别钳制到 0..7
+            const ci = clamp(item.rawI, 0, TEX_SIZE - 1);
+            const cj = clamp(item.rawJ, 0, TEX_SIZE - 1);
+            const clamped = ci !== item.rawI || cj !== item.rawJ;
+            const color = texelsLinear[cj * TEX_SIZE + ci];
+
+            bilinearColor[0] += item.w * color[0];
+            bilinearColor[1] += item.w * color[1];
+            bilinearColor[2] += item.w * color[2];
+            weightSum += item.w;
+
+            return {
+              ...item,
+              ci,
+              cj,
+              clamped,
+              color,
+            };
+          });
+
+          const sampledT = state.filter === 'nearest' ? nearestColor : bilinearColor;
+
+          return {
+            ni,
+            nj,
+            x,
+            y,
+            i0,
+            j0,
+            a,
+            b,
+            neighbors,
+            weightSum,
+            nearestColor,
+            bilinearColor,
+            sampledT,
+          };
+        }
+
+        /**
+         * 计算最终片元输出颜色 (线性 RGB)
+         */
+        function evaluateFragmentOutput(sampledT, matLinear, mode, kd, ndotl) {
+          const d = kd * Math.max(ndotl, 0);
+          if (mode === 'material') {
+            return [...matLinear];
+          }
+          if (mode === 'texture') {
+            return [...sampledT];
+          }
+          // mode === "modulated": C = T ⊙ M * d
+          return [
+            sampledT[0] * matLinear[0] * d,
+            sampledT[1] * matLinear[1] * d,
+            sampledT[2] * matLinear[2] * d,
+          ];
+        }
+
+        // =========================================================================
+        // 4. Canvas 2D 渲染器与坐标布局系统 (支持高 DPI 与缓存加速)
+        // =========================================================================
+
+        const canvasTexels = document.getElementById('canvas-texels');
+        const canvasSample = document.getElementById('canvas-sample');
+        const canvasFragment = document.getElementById('canvas-fragment');
+
+        // 显式请求 sRGB 颜色空间上下文以保持色彩一致
+        const ctxTexels = canvasTexels.getContext('2d', { colorSpace: 'srgb' });
+        const ctxSample = canvasSample.getContext('2d', { colorSpace: 'srgb' });
+        const ctxFragment = canvasFragment.getContext('2d', { colorSpace: 'srgb' });
+
+        // 离屏图像缓存：当纹理图案、过滤方式或显示模式未改变时，拖动十字无需重算整张背景像素
+        const cache = {
+          sampleKey: '',
+          sampleImageData: null,
+          fragKey: '',
+          fragImageData: null,
+        };
+
+        // 绘图区内部留白（用于绘制左下角原点、0 / 0.5 / 1 刻度和轴标签）
+        const PAD = { left: 48, bottom: 44, top: 20, right: 22 };
+
+        /**
+         * 同步 Canvas 缓冲区尺寸与 CSS 尺寸，返回绘图区域矩形
+         */
+        function prepareCanvas(canvas, ctx) {
+          const rect = canvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          const targetW = Math.max(100, Math.round(rect.width * dpr));
+          const targetH = Math.max(100, Math.round(rect.height * dpr));
+
+          if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+          }
+
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, targetW, targetH);
+
+          // 按 dpr 缩放绘图边距，确保字体与线框物理清晰
+          const padL = Math.round(PAD.left * dpr);
+          const padB = Math.round(PAD.bottom * dpr);
+          const padT = Math.round(PAD.top * dpr);
+          const padR = Math.round(PAD.right * dpr);
+
+          // 保证绘图核心区域为严格正方形
+          const availW = targetW - padL - padR;
+          const availH = targetH - padT - padB;
+          const plotSize = Math.max(40, Math.min(availW, availH));
+
+          // 居中放置正方形 plotBox
+          const plotX = padL + Math.floor((availW - plotSize) / 2);
+          const plotY = padT + Math.floor((availH - plotSize) / 2);
+
+          return {
+            W: targetW,
+            H: targetH,
+            dpr,
+            plotX,
+            plotY,
+            plotSize,
+          };
+        }
+
+        /**
+         * 归一化坐标 (s, t) [0..1] -> Canvas 缓冲区像素坐标 (cx, cy)
+         * 注意：Canvas Y 轴向下，教学约定 t 轴向上，故 cy = plotY + (1 - t) * plotSize
+         */
+        function uvToCanvas(s, t, box) {
+          return {
+            cx: box.plotX + s * box.plotSize,
+            cy: box.plotY + (1.0 - t) * box.plotSize,
+          };
+        }
+
+        /**
+         * 指针事件 clientX/clientY -> 归一化坐标 (s, t) [0..1]
+         */
+        function pointerToUv(clientX, clientY, canvas, box) {
+          const rect = canvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          const bufX = (clientX - rect.left) * dpr;
+          const bufY = (clientY - rect.top) * dpr;
+
+          const s = clamp((bufX - box.plotX) / box.plotSize, 0, 1);
+          const t = clamp(1.0 - (bufY - box.plotY) / box.plotSize, 0, 1);
+          return { s, t };
+        }
+
+        /**
+         * 绘制标准坐标轴框架：左下角原点、0 / 0.5 / 1 主刻度与箭头
+         */
+        function drawAxesAndTicks(ctx, box, horizLabel, vertLabel, showTexelIndices) {
+          const { plotX, plotY, plotSize, dpr } = box;
+          const fontSize = Math.round(14 * dpr);
+          const titleFontSize = Math.round(15 * dpr);
+
+          ctx.save();
+          ctx.strokeStyle = '#153653';
+          ctx.fillStyle = '#153653';
+          ctx.lineWidth = Math.max(1.5, 1.5 * dpr);
+
+          // 外框
+          ctx.strokeRect(plotX, plotY, plotSize, plotSize);
+
+          // 0.5 中线虚线辅助参考
+          ctx.save();
+          ctx.strokeStyle = 'rgba(89, 112, 131, 0.35)';
+          ctx.setLineDash([4 * dpr, 4 * dpr]);
+          ctx.lineWidth = 1 * dpr;
+          const midX = plotX + plotSize * 0.5;
+          const midY = plotY + plotSize * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(midX, plotY);
+          ctx.lineTo(midX, plotY + plotSize);
+          ctx.moveTo(plotX, midY);
+          ctx.lineTo(plotX + plotSize, midY);
+          ctx.stroke();
+          ctx.restore();
+
+          // 主刻度 0, 0.5, 1
+          const ticks = [0, 0.5, 1];
+          ctx.font = `600 ${fontSize}px ui-monospace, monospace`;
+
+          ticks.forEach((val) => {
+            // 水平轴刻度 (下方)
+            const tx = plotX + val * plotSize;
+            const by = plotY + plotSize;
+            ctx.beginPath();
+            ctx.moveTo(tx, by);
+            ctx.lineTo(tx, by + 6 * dpr);
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(val === 0.5 ? '0.5' : String(val), tx, by + 8 * dpr);
+
+            // 垂直轴刻度 (左侧)
+            const ty = plotY + (1 - val) * plotSize;
+            ctx.beginPath();
+            ctx.moveTo(plotX - 6 * dpr, ty);
+            ctx.lineTo(plotX, ty);
+            ctx.stroke();
+
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(val === 0.5 ? '0.5' : String(val), plotX - 9 * dpr, ty);
+          });
+
+          // 轴名称标注
+          ctx.font = `700 ${titleFontSize}px sans-serif`;
+          ctx.fillStyle = '#11879B';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'top';
+          ctx.fillText(`${horizLabel} →`, plotX + plotSize, plotY + plotSize + 22 * dpr);
+
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`↑ ${vertLabel}`, plotX - 36 * dpr, plotY - 4 * dpr);
+
+          // 左栏额外显示外侧整数下标 i=0..7 和 j=0..7
+          if (showTexelIndices) {
+            ctx.font = `600 ${Math.round(12 * dpr)}px ui-monospace, monospace`;
+            ctx.fillStyle = '#597083';
+            const cell = plotSize / TEX_SIZE;
+            for (let k = 0; k < TEX_SIZE; k++) {
+              // 顶部显示列下标 i = 0..7
+              const cx = plotX + (k + 0.5) * cell;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'bottom';
+              ctx.fillText(`i=${k}`, cx, plotY - 3 * dpr);
+
+              // 右侧显示行下标 j = 0..7 (j=0 在最底行)
+              const cy = plotY + plotSize - (k + 0.5) * cell;
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(`j=${k}`, plotX + plotSize + 4 * dpr, cy);
+            }
+          }
+
+          ctx.restore();
+        }
+
+        // -------------------------------------------------------------------------
+        // 渲染左栏：8×8 离散纹素网格
+        // -------------------------------------------------------------------------
+        let boxTexels = null;
+
+        function renderLeftTexelsPanel(samplingInfo) {
+          const box = prepareCanvas(canvasTexels, ctxTexels);
+          boxTexels = box;
+          const { plotX, plotY, plotSize, dpr } = box;
+          const cellSize = plotSize / TEX_SIZE;
+
+          // 1. 绘制 64 个等尺寸纹素方格
+          for (let j = 0; j < TEX_SIZE; j++) {
+            for (let i = 0; i < TEX_SIZE; i++) {
+              const linColor = texelsLinear[j * TEX_SIZE + i];
+              ctxTexels.fillStyle = linearToCssRgb(linColor);
+
+              const x = plotX + i * cellSize;
+              const y = plotY + (TEX_SIZE - 1 - j) * cellSize;
+              ctxTexels.fillRect(x, y, cellSize, cellSize);
+
+              // 细网格线
+              ctxTexels.strokeStyle = 'rgba(89, 112, 131, 0.35)';
+              ctxTexels.lineWidth = 1 * dpr;
+              ctxTexels.strokeRect(x, y, cellSize, cellSize);
+
+              // 纹素中心小绿点
+              const cx = x + cellSize * 0.5;
+              const cy = y + cellSize * 0.5;
+              ctxTexels.fillStyle = '#10B981';
+              ctxTexels.beginPath();
+              ctxTexels.arc(cx, cy, 2.5 * dpr, 0, Math.PI * 2);
+              ctxTexels.fill();
+            }
+          }
+
+          // 2. 高亮当前坐标所在的纹素方格 (ni, nj)
+          const selX = plotX + samplingInfo.ni * cellSize;
+          const selY = plotY + (TEX_SIZE - 1 - samplingInfo.nj) * cellSize;
+
+          ctxTexels.save();
+          ctxTexels.strokeStyle = '#D97706';
+          ctxTexels.lineWidth = 3.2 * dpr;
+          ctxTexels.strokeRect(
+            selX + 1.5 * dpr,
+            selY + 1.5 * dpr,
+            cellSize - 3 * dpr,
+            cellSize - 3 * dpr,
+          );
+
+          // 选中纹素中心绿色大圆点
+          ctxTexels.fillStyle = '#10B981';
+          ctxTexels.strokeStyle = '#FFFFFF';
+          ctxTexels.lineWidth = 1.5 * dpr;
+          ctxTexels.beginPath();
+          ctxTexels.arc(selX + cellSize * 0.5, selY + cellSize * 0.5, 5 * dpr, 0, Math.PI * 2);
+          ctxTexels.fill();
+          ctxTexels.stroke();
+          ctxTexels.restore();
+
+          // 3. 坐标轴与外侧整数下标
+          drawAxesAndTicks(ctxTexels, box, 's (i)', 't (j)', true);
+        }
+
+        // -------------------------------------------------------------------------
+        // 渲染中央：连续纹理采样与四邻域框
+        // -------------------------------------------------------------------------
+        let boxSample = null;
+
+        function renderCenterSamplePanel(samplingInfo) {
+          const box = prepareCanvas(canvasSample, ctxSample);
+          boxSample = box;
+          const { plotX, plotY, plotSize, dpr } = box;
+
+          // 1. 生成或复用连续采样背景 ImageData (逐屏幕像素中心计算 UV)
+          const cacheKey = `${plotSize}|${state.pattern}|${state.filter}`;
+          if (cache.sampleKey !== cacheKey || !cache.sampleImageData) {
+            const imgData = ctxSample.createImageData(plotSize, plotSize);
+            const data = imgData.data;
+
+            for (let py = 0; py < plotSize; py++) {
+              // 屏幕像素中心映射到归一化 t (向上)
+              const t = 1.0 - (py + 0.5) / plotSize;
+              for (let px = 0; px < plotSize; px++) {
+                const s = (px + 0.5) / plotSize;
+                const info = evaluateSampling(s, t);
+                const [r8, g8, b8] = linearToSrgb8(info.sampledT);
+
+                const offset = (py * plotSize + px) * 4;
+                data[offset] = r8;
+                data[offset + 1] = g8;
+                data[offset + 2] = b8;
+                data[offset + 3] = 255;
+              }
+            }
+            cache.sampleKey = cacheKey;
+            cache.sampleImageData = imgData;
+          }
+          ctxSample.putImageData(cache.sampleImageData, plotX, plotY);
+
+          // 绘制淡色 8×8 辅助参考线
+          const cellSize = plotSize / TEX_SIZE;
+          ctxSample.save();
+          ctxSample.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+          ctxSample.lineWidth = 1 * dpr;
+          for (let k = 1; k < TEX_SIZE; k++) {
+            const p = k * cellSize;
+            ctxSample.beginPath();
+            ctxSample.moveTo(plotX + p, plotY);
+            ctxSample.lineTo(plotX + p, plotY + plotSize);
+            ctxSample.moveTo(plotX, plotY + p);
+            ctxSample.lineTo(plotX + plotSize, plotY + p);
+            ctxSample.stroke();
+          }
+          ctxSample.restore();
+
+          // 2. 用琥珀色框标出四邻域纹素与中心连线
+          ctxSample.save();
+          const cursorPt = uvToCanvas(state.s, state.t, box);
+
+          // 去重绘制外框（边界钳制时多个邻域可能指向同一纹素）
+          const drawnCells = new Set();
+          samplingInfo.neighbors.forEach((nb) => {
+            const cellKey = `${nb.ci}_${nb.cj}`;
+            const nx = plotX + nb.ci * cellSize;
+            const ny = plotY + (TEX_SIZE - 1 - nb.cj) * cellSize;
+            const ncx = nx + cellSize * 0.5;
+            const ncy = ny + cellSize * 0.5;
+
+            if (!drawnCells.has(cellKey)) {
+              drawnCells.add(cellKey);
+              ctxSample.strokeStyle = 'rgba(217, 119, 6, 0.9)';
+              ctxSample.lineWidth = 2.2 * dpr;
+              ctxSample.strokeRect(
+                nx + 1 * dpr,
+                ny + 1 * dpr,
+                cellSize - 2 * dpr,
+                cellSize - 2 * dpr,
+              );
+
+              // 邻域纹素中心点
+              ctxSample.fillStyle = '#10B981';
+              ctxSample.beginPath();
+              ctxSample.arc(ncx, ncy, 3.2 * dpr, 0, Math.PI * 2);
+              ctxSample.fill();
+            }
+
+            // 双线性模式下绘制采样点到四邻域中心的权重连线
+            if (state.filter === 'bilinear' && nb.w > 0.001) {
+              ctxSample.strokeStyle = 'rgba(217, 119, 6, 0.75)';
+              ctxSample.lineWidth = Math.max(1, (1 + nb.w * 2.5) * dpr);
+              ctxSample.beginPath();
+              ctxSample.moveTo(cursorPt.cx, cursorPt.cy);
+              ctxSample.lineTo(ncx, ncy);
+              ctxSample.stroke();
+            }
+          });
+
+          // 3. 绘制琥珀色连续采样十字光标
+          const arm = 12 * dpr;
+          ctxSample.strokeStyle = '#FFFFFF';
+          ctxSample.lineWidth = 4 * dpr;
+          ctxSample.beginPath();
+          ctxSample.moveTo(cursorPt.cx - arm, cursorPt.cy);
+          ctxSample.lineTo(cursorPt.cx + arm, cursorPt.cy);
+          ctxSample.moveTo(cursorPt.cx, cursorPt.cy - arm);
+          ctxSample.lineTo(cursorPt.cx, cursorPt.cy + arm);
+          ctxSample.stroke();
+
+          ctxSample.strokeStyle = '#D97706';
+          ctxSample.lineWidth = 2.2 * dpr;
+          ctxSample.beginPath();
+          ctxSample.moveTo(cursorPt.cx - arm, cursorPt.cy);
+          ctxSample.lineTo(cursorPt.cx + arm, cursorPt.cy);
+          ctxSample.moveTo(cursorPt.cx, cursorPt.cy - arm);
+          ctxSample.lineTo(cursorPt.cx, cursorPt.cy + arm);
+          ctxSample.stroke();
+
+          ctxSample.fillStyle = '#D97706';
+          ctxSample.beginPath();
+          ctxSample.arc(cursorPt.cx, cursorPt.cy, 3.5 * dpr, 0, Math.PI * 2);
+          ctxSample.fill();
+          ctxSample.restore();
+
+          // 4. 坐标轴
+          drawAxesAndTicks(ctxSample, box, 's', 't', false);
+        }
+
+        // -------------------------------------------------------------------------
+        // 渲染右栏：纹理矩形与高亮片元输出
+        // -------------------------------------------------------------------------
+        let boxFragment = null;
+
+        function renderRightFragmentPanel(matLinear) {
+          const box = prepareCanvas(canvasFragment, ctxFragment);
+          boxFragment = box;
+          const { plotX, plotY, plotSize, dpr } = box;
+
+          // 1. 逐显示像素中心计算 UV 与片元输出颜色
+          const cacheKey = `${plotSize}|${state.pattern}|${state.filter}|${state.mode}|${state.matHex}|${state.kd}|${state.ndotl}`;
+          if (cache.fragKey !== cacheKey || !cache.fragImageData) {
+            const imgData = ctxFragment.createImageData(plotSize, plotSize);
+            const data = imgData.data;
+
+            for (let py = 0; py < plotSize; py++) {
+              const t = 1.0 - (py + 0.5) / plotSize;
+              for (let px = 0; px < plotSize; px++) {
+                const s = (px + 0.5) / plotSize;
+                const info = evaluateSampling(s, t);
+                const outLin = evaluateFragmentOutput(
+                  info.sampledT,
+                  matLinear,
+                  state.mode,
+                  state.kd,
+                  state.ndotl,
+                );
+                const [r8, g8, b8] = linearToSrgb8(outLin);
+
+                const offset = (py * plotSize + px) * 4;
+                data[offset] = r8;
+                data[offset + 1] = g8;
+                data[offset + 2] = b8;
+                data[offset + 3] = 255;
+              }
+            }
+            cache.fragKey = cacheKey;
+            cache.fragImageData = imgData;
+          }
+          ctxFragment.putImageData(cache.fragImageData, plotX, plotY);
+
+          // 2. 绘制绿色片元高亮方框与十字标记（边界上依然清晰可见）
+          const fragPt = uvToCanvas(state.s, state.t, box);
+          const boxHalf = 9 * dpr;
+
+          ctxFragment.save();
+          // 白色外描边保证深色或浅色背景上均高对比可辨
+          ctxFragment.strokeStyle = '#FFFFFF';
+          ctxFragment.lineWidth = 4 * dpr;
+          ctxFragment.strokeRect(
+            fragPt.cx - boxHalf,
+            fragPt.cy - boxHalf,
+            boxHalf * 2,
+            boxHalf * 2,
+          );
+
+          ctxFragment.strokeStyle = '#10B981';
+          ctxFragment.lineWidth = 2.4 * dpr;
+          ctxFragment.strokeRect(
+            fragPt.cx - boxHalf,
+            fragPt.cy - boxHalf,
+            boxHalf * 2,
+            boxHalf * 2,
+          );
+
+          // 中心绿色十字
+          const cArm = 5 * dpr;
+          ctxFragment.beginPath();
+          ctxFragment.moveTo(fragPt.cx - cArm, fragPt.cy);
+          ctxFragment.lineTo(fragPt.cx + cArm, fragPt.cy);
+          ctxFragment.moveTo(fragPt.cx, fragPt.cy - cArm);
+          ctxFragment.lineTo(fragPt.cx, fragPt.cy + cArm);
+          ctxFragment.stroke();
+          ctxFragment.restore();
+
+          // 3. 坐标轴 (使用 u, v 标签对应片元纹理坐标)
+          drawAxesAndTicks(ctxFragment, box, 'u', 'v', false);
+        }
+
+        // =========================================================================
+        // 5. DOM 数值与表格读数刷新
+        // =========================================================================
+
+        function fmtVec3(v) {
+          return `(${v[0].toFixed(3)}, ${v[1].toFixed(3)}, ${v[2].toFixed(3)})`;
+        }
+
+        function updateDomReadouts(samplingInfo, matLinear, finalLinear) {
+          // 顶部控件激活/置灰状态
+          const wrapMat = document.getElementById('wrap-mat-color');
+          const wrapKd = document.getElementById('wrap-kd');
+          const wrapNdotl = document.getElementById('wrap-ndotl');
+
+          const matActive = state.mode === 'material' || state.mode === 'modulated';
+          const lightActive = state.mode === 'modulated';
+
+          wrapMat.classList.toggle('disabled-ctrl', !matActive);
+          wrapKd.classList.toggle('disabled-ctrl', !lightActive);
+          wrapNdotl.classList.toggle('disabled-ctrl', !lightActive);
+
+          document.getElementById('disp-mat-hex').textContent = state.matHex.toUpperCase();
+          document.getElementById('disp-kd').textContent = state.kd.toFixed(2);
+          document.getElementById('disp-ndotl').textContent = state.ndotl.toFixed(2);
+
+          // 左栏读数：当前所在纹素 (ni, nj) 及其精确中心
+          const { ni, nj } = samplingInfo;
+          const sc = (ni + 0.5) / TEX_SIZE;
+          const tc = (nj + 0.5) / TEX_SIZE;
+          const texelLin = texelsLinear[nj * TEX_SIZE + ni];
+
+          document.getElementById('read-texel-ij').textContent = `(${ni}, ${nj})`;
+          document.getElementById('read-texel-center').textContent =
+            `(${sc.toFixed(4)}, ${tc.toFixed(4)})`;
+          document.getElementById('swatch-texel').style.backgroundColor = linearToCssRgb(texelLin);
+          document.getElementById('read-texel-rgb').textContent = fmtVec3(texelLin);
+
+          // 中央读数：连续映射与四邻域表格
+          const inputS = document.getElementById('input-s');
+          const inputT = document.getElementById('input-t');
+          if (document.activeElement !== inputS) {
+            inputS.value = Number(state.s.toFixed(4));
+          }
+          if (document.activeElement !== inputT) {
+            inputT.value = Number(state.t.toFixed(4));
+          }
+          document.getElementById('read-xy-cont').textContent =
+            `x=${samplingInfo.x.toFixed(2)}, y=${samplingInfo.y.toFixed(2)}`;
+
+          const nearestNotice = document.getElementById('nearest-notice');
+          nearestNotice.style.display = state.filter === 'nearest' ? 'block' : 'none';
+
+          const tbody = document.getElementById('neighbors-tbody');
+          tbody.innerHTML = samplingInfo.neighbors
+            .map((nb) => {
+              const clampTag = nb.clamped ? `<span class="clamp-badge">边界钳制</span>` : '';
+              const cssBg = linearToCssRgb(nb.color);
+              return `
+            <tr>
+              <td>${nb.name}</td>
+              <td class="mono-num">(${nb.ci}, ${nb.cj})${clampTag}</td>
+              <td><span class="swatch" style="background:${cssBg}; width:18px; height:18px;"></span></td>
+              <td class="mono-num">${fmtVec3(nb.color)}</td>
+              <td class="mono-num">${nb.w.toFixed(4)}</td>
+            </tr>
+          `;
+            })
+            .join('');
+
+          document.getElementById('read-weight-sum').textContent =
+            samplingInfo.weightSum.toFixed(4);
+
+          // 右栏读数：片元输出详情
+          const d = state.kd * Math.max(state.ndotl, 0);
+          const srgb8 = linearToSrgb8(finalLinear);
+
+          document.getElementById('read-frag-uv').textContent =
+            `(${state.s.toFixed(3)}, ${state.t.toFixed(3)})`;
+          document.getElementById('swatch-T').style.backgroundColor = linearToCssRgb(
+            samplingInfo.sampledT,
+          );
+          document.getElementById('read-frag-T').textContent = fmtVec3(samplingInfo.sampledT);
+
+          document.getElementById('swatch-M').style.backgroundColor = linearToCssRgb(matLinear);
+          document.getElementById('read-frag-M').textContent = fmtVec3(matLinear);
+          document.getElementById('read-frag-d').textContent = d.toFixed(3);
+
+          document.getElementById('read-frag-linear').textContent = fmtVec3(finalLinear);
+          document.getElementById('swatch-final').style.backgroundColor =
+            linearToCssRgb(finalLinear);
+          document.getElementById('read-frag-srgb8').textContent =
+            `(${srgb8[0]}, ${srgb8[1]}, ${srgb8[2]})`;
+
+          // 底部当前公式说明
+          const formulaDesc = document.getElementById('active-formula-desc');
+          if (state.mode === 'material') {
+            formulaDesc.textContent = '仅材质：C = M（忽略纹理采样与漫反射系数，直接输出材质颜色）';
+          } else if (state.mode === 'texture') {
+            formulaDesc.textContent = `仅纹理：C = T（使用${state.filter === 'bilinear' ? '双线性' : '最近邻'}过滤输出线性纹理色并编码显示）`;
+          } else {
+            formulaDesc.textContent = `纹理×漫反射：C = T ⊙ M · d，其中 d = kd · max(N·L, 0) = ${d.toFixed(3)}（纹理色 × 材质色 × 朗伯漫反射因子）`;
+          }
+        }
+
+        // =========================================================================
+        // 6. 调度与渲染主循环 (requestAnimationFrame 合并连续交互更新)
+        // =========================================================================
+
+        let rafPending = false;
+
+        function scheduleRender() {
+          if (rafPending) return;
+          rafPending = true;
+          requestAnimationFrame(() => {
+            rafPending = false;
+            renderAll();
+          });
+        }
+
+        function renderAll() {
+          const samplingInfo = evaluateSampling(state.s, state.t);
+          const matLinear = hexToLinearRgb(state.matHex);
+          const finalLinear = evaluateFragmentOutput(
+            samplingInfo.sampledT,
+            matLinear,
+            state.mode,
+            state.kd,
+            state.ndotl,
+          );
+
+          renderLeftTexelsPanel(samplingInfo);
+          renderCenterSamplePanel(samplingInfo);
+          renderRightFragmentPanel(matLinear);
+          updateDomReadouts(samplingInfo, matLinear, finalLinear);
+        }
+
+        // =========================================================================
+        // 7. 交互事件绑定 (Pointer Events 指针捕获 + 控件监听)
+        // =========================================================================
+
+        // 7.1 左栏：点击或触摸纹素方格 -> 跳到该纹素精确中心 ((i+0.5)/8, (j+0.5)/8)
+        function selectTexelAtPointer(e) {
+          if (!boxTexels) return;
+          const { s, t } = pointerToUv(e.clientX, e.clientY, canvasTexels, boxTexels);
+          const i = clamp(Math.floor(s * TEX_SIZE), 0, TEX_SIZE - 1);
+          const j = clamp(Math.floor(t * TEX_SIZE), 0, TEX_SIZE - 1);
+          state.s = (i + 0.5) / TEX_SIZE;
+          state.t = (j + 0.5) / TEX_SIZE;
+          scheduleRender();
+        }
+
+        canvasTexels.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          canvasTexels.setPointerCapture(e.pointerId);
+          selectTexelAtPointer(e);
+        });
+
+        canvasTexels.addEventListener('pointermove', (e) => {
+          if (canvasTexels.hasPointerCapture(e.pointerId)) {
+            selectTexelAtPointer(e);
+          }
+        });
+
+        // 7.2 中央栏：拖动琥珀色十字连续改变 (s, t)
+        function bindContinuousDrag(canvas, getBoxFn) {
+          canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            canvas.setPointerCapture(e.pointerId);
+            const box = getBoxFn();
+            if (!box) return;
+            const uv = pointerToUv(e.clientX, e.clientY, canvas, box);
+            state.s = uv.s;
+            state.t = uv.t;
+            scheduleRender();
+          });
+
+          canvas.addEventListener('pointermove', (e) => {
+            if (!canvas.hasPointerCapture(e.pointerId)) return;
+            const box = getBoxFn();
+            if (!box) return;
+            const uv = pointerToUv(e.clientX, e.clientY, canvas, box);
+            state.s = uv.s;
+            state.t = uv.t;
+            scheduleRender();
+          });
+        }
+
+        bindContinuousDrag(canvasSample, () => boxSample);
+        bindContinuousDrag(canvasFragment, () => boxFragment);
+
+        // 7.3 数值输入框 (s, t) 安全解析与边界钳制
+        function bindCoordInput(inputEl, axis) {
+          const handleInput = () => {
+            const val = parseFloat(inputEl.value);
+            if (!Number.isFinite(val)) return;
+            state[axis] = clamp(val, 0, 1);
+            scheduleRender();
+          };
+          inputEl.addEventListener('input', handleInput);
+          inputEl.addEventListener('blur', () => {
+            const val = parseFloat(inputEl.value);
+            state[axis] = Number.isFinite(val) ? clamp(val, 0, 1) : 0;
+            inputEl.value = Number(state[axis].toFixed(4));
+            scheduleRender();
+          });
+        }
+        bindCoordInput(document.getElementById('input-s'), 's');
+        bindCoordInput(document.getElementById('input-t'), 't');
+
+        // 7.4 顶部共享控件监听
+        document.getElementById('ctrl-pattern').addEventListener('change', (e) => {
+          state.pattern = e.target.value;
+          rebuildTextureData();
+          scheduleRender();
+        });
+
+        document.getElementById('ctrl-filter').addEventListener('change', (e) => {
+          state.filter = e.target.value;
+          scheduleRender();
+        });
+
+        document.getElementById('ctrl-mode').addEventListener('change', (e) => {
+          state.mode = e.target.value;
+          scheduleRender();
+        });
+
+        document.getElementById('ctrl-mat-color').addEventListener('input', (e) => {
+          state.matHex = e.target.value;
+          scheduleRender();
+        });
+
+        document.getElementById('ctrl-kd').addEventListener('input', (e) => {
+          state.kd = clamp(parseFloat(e.target.value) || 0, 0, 1);
+          scheduleRender();
+        });
+
+        document.getElementById('ctrl-ndotl').addEventListener('input', (e) => {
+          state.ndotl = clamp(parseFloat(e.target.value) || 0, -1, 1);
+          scheduleRender();
+        });
+
+        // 重置按钮
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          Object.assign(state, DEFAULT_STATE);
+          document.getElementById('ctrl-pattern').value = state.pattern;
+          document.getElementById('ctrl-filter').value = state.filter;
+          document.getElementById('ctrl-mode').value = state.mode;
+          document.getElementById('ctrl-mat-color').value = state.matHex;
+          document.getElementById('ctrl-kd').value = state.kd;
+          document.getElementById('ctrl-ndotl').value = state.ndotl;
+          document.getElementById('input-s').value = state.s;
+          document.getElementById('input-t').value = state.t;
+
+          rebuildTextureData();
+          scheduleRender();
+        });
+
+        // 监听窗口大小与设备像素比变化
+        window.addEventListener('resize', scheduleRender);
+        if (window.ResizeObserver) {
+          const ro = new ResizeObserver(scheduleRender);
+          ro.observe(canvasTexels);
+          ro.observe(canvasSample);
+          ro.observe(canvasFragment);
+        }
+
+        // 初始化程序纹理并立即执行首次渲染
+        rebuildTextureData();
+        renderAll();
+      })();
+    </script>
+  </body>
+</html>

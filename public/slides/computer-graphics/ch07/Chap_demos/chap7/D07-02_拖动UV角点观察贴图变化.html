@@ -1,0 +1,2246 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D07-02 · 拖动UV角点，观察纹理映射变化</title>
+    <style>
+      /* 极简科学教材视觉规范：白底、高对比深蓝/青蓝配色、大字号投影友好 */
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --navy-primary: #153653;
+        --slate-secondary: #597083;
+        --cyan-accent: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --green-continuous: #10b981;
+        --green-bg: #ecfdf5;
+        --amber-warn: #d97706;
+        --amber-bg: #fffbeb;
+        --border-light: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Roboto,
+          sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        background-color: var(--bg-page);
+        color: var(--navy-primary);
+        line-height: 1.45;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* 顶部简洁操作区 */
+      header.top-toolbar {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border-light);
+        padding: 10px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 18px;
+      }
+
+      .brand-title {
+        font-size: 21px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        letter-spacing: 0.3px;
+      }
+
+      .toolbar-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+      }
+
+      .ctrl-unit {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 17px;
+        font-weight: 500;
+      }
+
+      .ctrl-unit label {
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      select,
+      button,
+      input[type='number'] {
+        font-family: inherit;
+        font-size: 16px;
+        color: var(--navy-primary);
+        background: #ffffff;
+        border: 1.5px solid var(--border-light);
+        border-radius: 6px;
+        padding: 4px 10px;
+        outline: none;
+        transition:
+          border-color 0.15s,
+          background-color 0.15s;
+      }
+
+      select:hover,
+      button:hover,
+      input[type='number']:focus {
+        border-color: var(--cyan-accent);
+      }
+
+      button {
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      button.btn-preset {
+        background: var(--bg-page);
+        font-size: 15px;
+        padding: 4px 9px;
+      }
+
+      button.btn-preset:hover {
+        background: var(--cyan-light);
+        color: var(--cyan-dark);
+      }
+
+      button.btn-primary {
+        background: var(--cyan-accent);
+        color: #ffffff;
+        border-color: var(--cyan-accent);
+      }
+
+      button.btn-primary:hover {
+        background: var(--cyan-dark);
+      }
+
+      input[type='checkbox'] {
+        width: 17px;
+        height: 17px;
+        accent-color: var(--cyan-accent);
+        cursor: pointer;
+      }
+
+      /* 主体双栏工作区 */
+      main.workspace-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        padding: 14px 20px;
+        flex: 1;
+        max-width: 1920px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      @media (max-width: 1120px) {
+        main.workspace-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      section.stage-panel {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+
+      .panel-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--navy-primary);
+      }
+
+      .panel-hint {
+        font-size: 15px;
+        color: var(--slate-secondary);
+        margin-bottom: 10px;
+      }
+
+      /* 画布容器：保持充足可视面积 */
+      .canvas-container {
+        position: relative;
+        width: 100%;
+        height: 410px;
+        min-height: 340px;
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        overflow: hidden;
+        background: #ffffff;
+      }
+
+      canvas.interactive-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+
+      #uv-canvas {
+        cursor: crosshair;
+      }
+
+      #gl-canvas {
+        cursor: grab;
+      }
+
+      #gl-canvas:active {
+        cursor: grabbing;
+      }
+
+      /* 状态提示条 */
+      .status-banner {
+        margin-top: 8px;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 600;
+        display: none;
+      }
+
+      .status-banner.warn-amber {
+        display: block;
+        background: var(--amber-bg);
+        color: var(--amber-warn);
+        border: 1px solid #fde68a;
+      }
+
+      .status-banner.info-cyan {
+        display: block;
+        background: var(--cyan-light);
+        color: var(--cyan-dark);
+        border: 1px solid #bae6fd;
+      }
+
+      /* 面板内底部控制条 */
+      .panel-subcontrols {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border-light);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 16px;
+      }
+
+      .vertex-selector-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .v-btn {
+        padding: 3px 10px;
+        font-family: var(--font-mono);
+        font-size: 16px;
+        border-radius: 5px;
+        border: 1.5px solid var(--border-light);
+        background: #ffffff;
+      }
+
+      .v-btn.active {
+        background: var(--cyan-accent);
+        color: #ffffff;
+        border-color: var(--cyan-accent);
+      }
+
+      .uv-num-inputs {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .uv-num-inputs input[type='number'] {
+        width: 84px;
+        font-family: var(--font-mono);
+        padding: 3px 6px;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+
+      /* 底部选中表面点检查面板 */
+      section.inspector-section {
+        max-width: 1920px;
+        width: calc(100% - 40px);
+        margin: 0 auto 14px;
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 12px 18px;
+      }
+
+      .inspector-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid var(--border-light);
+        padding-bottom: 8px;
+      }
+
+      .inspector-title {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--navy-primary);
+      }
+
+      .inspector-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 10px 20px;
+        font-size: 16px;
+      }
+
+      .kv-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--bg-page);
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--border-light);
+      }
+
+      .kv-label {
+        color: var(--slate-secondary);
+        font-weight: 500;
+      }
+
+      .color-chip {
+        display: inline-block;
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+        border: 1.5px solid #94a3b8;
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+
+      /* 可折叠实现与着色器源码区 */
+      footer.shader-docs-footer {
+        max-width: 1920px;
+        width: calc(100% - 40px);
+        margin: 0 auto 18px;
+      }
+
+      details.shader-accordion {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 10px 18px;
+      }
+
+      details.shader-accordion summary {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--cyan-accent);
+        cursor: pointer;
+        outline: none;
+      }
+
+      .shader-panels {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-top: 12px;
+      }
+
+      @media (max-width: 900px) {
+        .shader-panels {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .code-box {
+        background: #0f172a;
+        color: #e2e8f0;
+        border-radius: 8px;
+        padding: 12px;
+        font-family: var(--font-mono);
+        font-size: 14px;
+        line-height: 1.45;
+        overflow-x: auto;
+      }
+
+      .code-box h4 {
+        color: #38bdf8;
+        margin-bottom: 6px;
+        font-size: 15px;
+        border-bottom: 1px solid #334155;
+        padding-bottom: 4px;
+      }
+
+      .code-box pre {
+        white-space: pre;
+        margin: 0;
+      }
+
+      /* WebGL2 不可用提示遮罩 */
+      #gl-error-overlay {
+        position: absolute;
+        inset: 0;
+        background: #ffffff;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        z-index: 20;
+      }
+
+      #gl-error-overlay h3 {
+        color: #b91c1c;
+        font-size: 20px;
+        margin-bottom: 8px;
+      }
+
+      #gl-error-overlay p {
+        color: var(--slate-secondary);
+        font-size: 16px;
+        max-width: 480px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 1. 顶部简洁操作区 -->
+    <header class="top-toolbar">
+      <div class="brand-title">D07-02 · 拖动UV角点，观察纹理映射变化</div>
+
+      <div class="toolbar-group">
+        <!-- 模型选择 -->
+        <div class="ctrl-unit">
+          <label for="ctrl-model">模型：</label>
+          <select id="ctrl-model">
+            <option value="rect" selected>矩形面 (z = 0)</option>
+            <option value="cube">立方体 (高亮目标面)</option>
+          </select>
+        </div>
+
+        <!-- 纹理样式切换 -->
+        <div class="ctrl-unit">
+          <label for="ctrl-tex-style">纹理：</label>
+          <select id="ctrl-tex-style">
+            <option value="marker" selected>棋盘 + 方向标记</option>
+            <option value="pure">纯 8×8 棋盘</option>
+          </select>
+        </div>
+
+        <!-- 预设按钮组 -->
+        <div class="ctrl-unit">
+          <span>预设：</span>
+          <button type="button" class="btn-preset" data-preset="normal">正常映射</button>
+          <button type="button" class="btn-preset" data-preset="flipH">水平翻转</button>
+          <button
+            type="button"
+            class="btn-preset"
+            data-preset="rot90"
+            title="UV坐标变换：(u,v) → (v, 1-u)"
+          >
+            旋转90°(UV)
+          </button>
+          <button type="button" class="btn-preset" data-preset="repeat2">横向重复2次</button>
+          <button type="button" class="btn-preset" data-preset="shear">斜切</button>
+        </div>
+
+        <!-- 开关项 -->
+        <div class="ctrl-unit">
+          <label><input type="checkbox" id="chk-show-uv" checked /> 显示UV数值</label>
+          <label><input type="checkbox" id="chk-show-tri" checked /> 显示三角形</label>
+          <label><input type="checkbox" id="chk-seam" /> 模拟接缝</label>
+        </div>
+
+        <!-- 重置 -->
+        <button type="button" class="btn-primary" id="btn-reset">重置</button>
+      </div>
+    </header>
+
+    <!-- 2. 主体双栏工作区 -->
+    <main class="workspace-grid">
+      <!-- 左栏：纹理空间 (UV 编辑器) -->
+      <section class="stage-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">左栏：纹理空间 (UV 坐标域)</h2>
+          <div class="ctrl-unit" style="font-size: 15px">
+            <label for="ctrl-uv-view">视野范围：</label>
+            <select id="ctrl-uv-view" style="font-size: 14px; padding: 2px 6px">
+              <option value="std" selected>主域聚焦 [-0.3, 1.5]</option>
+              <option value="wide">多周期重复 [-1.2, 2.5]</option>
+            </select>
+            <label style="font-size: 14px"
+              ><input type="checkbox" id="chk-snap" /> 吸附0.125网格</label
+            >
+          </div>
+        </div>
+        <p class="panel-hint">
+          拖动 A / B / C / D 手柄编辑纹理坐标；左侧连线仅代表 UV 映射关系，右侧几何位置保持固定。
+        </p>
+
+        <div class="canvas-container">
+          <canvas id="uv-canvas" class="interactive-canvas"></canvas>
+        </div>
+
+        <!-- 退化 / 翻折 / 接缝动态提示 -->
+        <div id="uv-degenerate-banner" class="status-banner warn-amber" style="display: none">
+          UV映射退化或翻折；几何仍保持不变。
+        </div>
+        <div id="uv-seam-banner" class="status-banner info-cyan" style="display: none">
+          同一几何边可以有两套UV；此处用不匹配的UV模拟可见接缝（ACD 额外偏移 Δu =
+          +0.17）。UV不同不一定出现可见接缝，还取决于纹理内容与寻址方式。
+        </div>
+
+        <!-- 精确编辑选中角点控制区 -->
+        <div class="panel-subcontrols">
+          <div class="vertex-selector-group">
+            <span>当前角点：</span>
+            <button type="button" class="v-btn active" data-vidx="0">A(左下)</button>
+            <button type="button" class="v-btn" data-vidx="1">B(右下)</button>
+            <button type="button" class="v-btn" data-vidx="2">C(右上)</button>
+            <button type="button" class="v-btn" data-vidx="3">D(左上)</button>
+          </div>
+          <div class="uv-num-inputs">
+            <label
+              >u: <input type="number" id="input-u" min="-2" max="3" step="0.05" value="0"
+            /></label>
+            <label
+              >v: <input type="number" id="input-v" min="-2" max="3" step="0.05" value="0"
+            /></label>
+          </div>
+        </div>
+        <p style="font-size: 14px; color: var(--slate-secondary); margin-top: 6px">
+          提示：扩大UV范围，会在REPEAT寻址下显示更多重复；缩小UV范围通常使局部图案放大。
+        </p>
+      </section>
+
+      <!-- 右栏：三维表面 (独立 WebGL2 视口) -->
+      <section class="stage-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">右栏：三维表面 (WebGL2 逐片元采样)</h2>
+          <div class="ctrl-unit" style="font-size: 15px">
+            <span>视角绕轴：</span>
+            <button type="button" class="btn-preset" id="btn-yaw-left" title="向左绕Y轴旋转">
+              ⟲ 左转
+            </button>
+            <button type="button" class="btn-preset" id="btn-yaw-right" title="向右绕Y轴旋转">
+              ⟳ 右转
+            </button>
+            <button type="button" class="btn-preset" id="btn-reset-cam">恢复视角</button>
+          </div>
+        </div>
+        <p class="panel-hint">
+          点击高亮目标面选取表面检查点 P；在画布上拖动可旋转观察视角（不改变顶点与 UV 数据）。
+        </p>
+
+        <div class="canvas-container">
+          <canvas id="gl-canvas" class="interactive-canvas"></canvas>
+          <div id="gl-error-overlay">
+            <h3>WebGL 2.0 不可用或着色器初始化失败</h3>
+            <p id="gl-error-msg">
+              当前浏览器未能创建 WebGL2 上下文。请使用现代浏览器（Chrome / Edge / Firefox /
+              Safari）并开启硬件加速后重试。
+            </p>
+          </div>
+        </div>
+
+        <div id="pick-outside-banner" class="status-banner warn-amber" style="display: none">
+          未命中高亮目标面（请点击带有 A / B / C / D 标记的正面区域以定位检查点 P）。
+        </div>
+
+        <div class="panel-subcontrols">
+          <span style="font-size: 15px; color: var(--slate-secondary)">
+            寻址模式：<strong class="mono" style="color: var(--navy-primary)">GL_REPEAT</strong> |
+            过滤：<strong class="mono" style="color: var(--navy-primary)">GL_NEAREST</strong
+            >（无光照/无mipmap）
+          </span>
+          <span
+            id="tri-overlay-note"
+            style="font-size: 14px; color: var(--cyan-dark); font-weight: 600"
+          >
+            细线为几何三角划分（ABC / ACD），非纹理接缝
+          </span>
+        </div>
+      </section>
+    </main>
+
+    <!-- 3. 底部选中表面点与采样对应 -->
+    <section class="inspector-section">
+      <div class="inspector-header">
+        <h3 class="inspector-title">选中表面点 P 与采样对应（透视校正三维重心插值）</h3>
+        <span style="font-size: 15px; color: var(--slate-secondary)">
+          标记用于定位选中表面点；该点的UV决定纹理采样位置。
+        </span>
+      </div>
+
+      <div class="inspector-grid">
+        <div class="kv-item">
+          <span class="kv-label">命中三角形：</span>
+          <span class="mono" id="insp-tri">ABC (共享对角线 AC)</span>
+        </div>
+        <div class="kv-item">
+          <span class="kv-label">表面点 P 三维坐标：</span>
+          <span class="mono" id="insp-pos">(0.000, 0.000, 0.000)</span>
+        </div>
+        <div class="kv-item">
+          <span class="kv-label">三维重心权重 (w₀, w₁, w₂)：</span>
+          <span class="mono" id="insp-bary">(0.333, 0.333, 0.333)</span>
+        </div>
+        <div class="kv-item">
+          <span class="kv-label">插值得到原始 UV：</span>
+          <span class="mono" id="insp-uv-raw">(0.500, 0.500)</span>
+        </div>
+        <div class="kv-item">
+          <span class="kv-label">REPEAT 寻址后主域坐标：</span>
+          <span class="mono" id="insp-uv-wrap">(0.500, 0.500)</span>
+        </div>
+        <div class="kv-item">
+          <span class="kv-label">NEAREST 采样结果：</span>
+          <span class="mono">
+            <span class="color-chip" id="insp-swatch"></span>
+            <span id="insp-color-text">RGB(241, 245, 249)</span>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 可折叠“实现与着色器”说明区 -->
+    <footer class="shader-docs-footer">
+      <details class="shader-accordion">
+        <summary>展开／收起：实现原理与实际运行的 WebGL2 / GLSL ES 3.00 着色器源码</summary>
+        <p style="font-size: 15px; color: var(--slate-secondary); margin: 8px 0 10px">
+          说明：下方展示的文本即为程序实际传给
+          <code>gl.shaderSource()</code> 编译运行的完整源码。顶点位置固定不变，拖动左栏角点仅通过
+          <code>gl.bufferSubData()</code> 更新 <code>aUv</code> 缓冲。
+        </p>
+        <div class="shader-panels">
+          <div class="code-box">
+            <h4>顶点着色器 (Vertex Shader - GLSL ES 3.00)</h4>
+            <pre id="code-vs-display"></pre>
+          </div>
+          <div class="code-box">
+            <h4>片元着色器 (Fragment Shader - GLSL ES 3.00)</h4>
+            <pre id="code-fs-display"></pre>
+          </div>
+        </div>
+      </details>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =========================================================================
+        // 1. 实际传给 WebGL2 编译的 GLSL ES 3.00 着色器源码
+        // =========================================================================
+        const VERTEX_SHADER_SRC = `#version 300 es
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec2 aUv;
+layout(location = 2) in float aFaceHighlight;
+
+uniform mat4 uModel;
+uniform mat4 uView;
+uniform mat4 uProjection;
+
+out vec2 vUv;
+out float vHighlight;
+
+void main() {
+    // 默认使用 smooth 透视校正插值将 UV 传向光栅化与片元阶段
+    vUv = aUv;
+    vHighlight = aFaceHighlight;
+    gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+}`;
+
+        const FRAGMENT_SHADER_SRC = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+in float vHighlight;
+
+uniform sampler2D uTexture;
+uniform int uOverrideMode;   // 0: 纹理采样, 1: 纯色辅助线绘制
+uniform vec3 uOverrideColor;
+
+layout(location = 0) out vec4 outColor;
+
+void main() {
+    if (uOverrideMode == 1) {
+        outColor = vec4(uOverrideColor, 1.0);
+        return;
+    }
+
+    // 在片元着色器中执行真实纹理采样 (GL_REPEAT + GL_NEAREST)
+    vec3 texColor = texture(uTexture, vUv).rgb;
+
+    // 立方体非目标面降低视觉强调，保持目标面颜色纯净不失真
+    if (vHighlight < 0.5) {
+        texColor = mix(texColor, vec3(0.88, 0.91, 0.94), 0.55);
+    }
+
+    outColor = vec4(texColor, 1.0);
+}`;
+
+        // 同步展示到可折叠源码面板，确保零偏差
+        document.getElementById('code-vs-display').textContent = VERTEX_SHADER_SRC;
+        document.getElementById('code-fs-display').textContent = FRAGMENT_SHADER_SRC;
+
+        // =========================================================================
+        // 2. 轻量级 3D 向量与矩阵数学库 (列主序 Float32Array)
+        // =========================================================================
+        const Vec3 = {
+          sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+          add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+          scale: (v, s) => [v[0] * s, v[1] * s, v[2] * s],
+          dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+          cross: (a, b) => [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+          ],
+          normalize: (v) => {
+            const len = Math.hypot(v[0], v[1], v[2]) || 1;
+            return [v[0] / len, v[1] / len, v[2] / len];
+          },
+        };
+
+        const Mat4 = {
+          identity() {
+            const m = new Float32Array(16);
+            m[0] = m[5] = m[10] = m[15] = 1;
+            return m;
+          },
+          perspective(fovRad, aspect, near, far) {
+            const m = new Float32Array(16);
+            const f = 1.0 / Math.tan(fovRad * 0.5);
+            m[0] = f / aspect;
+            m[5] = f;
+            m[10] = (far + near) / (near - far);
+            m[11] = -1;
+            m[14] = (2 * far * near) / (near - far);
+            return m;
+          },
+          lookAt(eye, target, up) {
+            const z = Vec3.normalize(Vec3.sub(eye, target));
+            const x = Vec3.normalize(Vec3.cross(up, z));
+            const y = Vec3.cross(z, x);
+            const m = new Float32Array(16);
+            m[0] = x[0];
+            m[1] = y[0];
+            m[2] = z[0];
+            m[3] = 0;
+            m[4] = x[1];
+            m[5] = y[1];
+            m[6] = z[1];
+            m[7] = 0;
+            m[8] = x[2];
+            m[9] = y[2];
+            m[10] = z[2];
+            m[11] = 0;
+            m[12] = -Vec3.dot(x, eye);
+            m[13] = -Vec3.dot(y, eye);
+            m[14] = -Vec3.dot(z, eye);
+            m[15] = 1;
+            return m;
+          },
+          multiply(a, b) {
+            const out = new Float32Array(16);
+            for (let c = 0; c < 4; c++) {
+              for (let r = 0; r < 4; r++) {
+                out[c * 4 + r] =
+                  a[0 * 4 + r] * b[c * 4 + 0] +
+                  a[1 * 4 + r] * b[c * 4 + 1] +
+                  a[2 * 4 + r] * b[c * 4 + 2] +
+                  a[3 * 4 + r] * b[c * 4 + 3];
+              }
+            }
+            return out;
+          },
+          invert(m) {
+            const inv = new Float32Array(16);
+            inv[0] =
+              m[5] * m[10] * m[15] -
+              m[5] * m[11] * m[14] -
+              m[9] * m[6] * m[15] +
+              m[9] * m[7] * m[14] +
+              m[13] * m[6] * m[11] -
+              m[13] * m[7] * m[10];
+            inv[4] =
+              -m[4] * m[10] * m[15] +
+              m[4] * m[11] * m[14] +
+              m[8] * m[6] * m[15] -
+              m[8] * m[7] * m[14] -
+              m[12] * m[6] * m[11] +
+              m[12] * m[7] * m[10];
+            inv[8] =
+              m[4] * m[9] * m[15] -
+              m[4] * m[11] * m[13] -
+              m[8] * m[5] * m[15] +
+              m[8] * m[7] * m[13] +
+              m[12] * m[5] * m[11] -
+              m[12] * m[7] * m[9];
+            inv[12] =
+              -m[4] * m[9] * m[14] +
+              m[4] * m[10] * m[13] +
+              m[8] * m[5] * m[14] -
+              m[8] * m[6] * m[13] -
+              m[12] * m[5] * m[10] +
+              m[12] * m[6] * m[9];
+            inv[1] =
+              -m[1] * m[10] * m[15] +
+              m[1] * m[11] * m[14] +
+              m[9] * m[2] * m[15] -
+              m[9] * m[3] * m[14] -
+              m[13] * m[2] * m[11] +
+              m[13] * m[3] * m[10];
+            inv[5] =
+              m[0] * m[10] * m[15] -
+              m[0] * m[11] * m[14] -
+              m[8] * m[2] * m[15] +
+              m[8] * m[3] * m[14] +
+              m[12] * m[2] * m[11] -
+              m[12] * m[3] * m[10];
+            inv[9] =
+              -m[0] * m[9] * m[15] +
+              m[0] * m[11] * m[13] +
+              m[8] * m[1] * m[15] -
+              m[8] * m[3] * m[13] -
+              m[12] * m[1] * m[11] +
+              m[12] * m[3] * m[9];
+            inv[13] =
+              m[0] * m[9] * m[14] -
+              m[0] * m[10] * m[13] -
+              m[8] * m[1] * m[14] +
+              m[8] * m[2] * m[13] +
+              m[12] * m[1] * m[10] -
+              m[12] * m[2] * m[9];
+            inv[2] =
+              m[1] * m[6] * m[15] -
+              m[1] * m[7] * m[14] -
+              m[5] * m[2] * m[15] +
+              m[5] * m[3] * m[14] +
+              m[13] * m[2] * m[7] -
+              m[13] * m[3] * m[6];
+            inv[6] =
+              -m[0] * m[6] * m[15] +
+              m[0] * m[7] * m[14] +
+              m[4] * m[2] * m[15] -
+              m[4] * m[3] * m[14] -
+              m[12] * m[2] * m[7] +
+              m[12] * m[3] * m[6];
+            inv[10] =
+              m[0] * m[5] * m[15] -
+              m[0] * m[7] * m[13] -
+              m[4] * m[1] * m[15] +
+              m[4] * m[3] * m[13] +
+              m[12] * m[1] * m[7] -
+              m[12] * m[3] * m[5];
+            inv[14] =
+              -m[0] * m[5] * m[14] +
+              m[0] * m[6] * m[13] +
+              m[4] * m[1] * m[14] -
+              m[4] * m[2] * m[13] -
+              m[12] * m[1] * m[6] +
+              m[12] * m[2] * m[5];
+            inv[3] =
+              -m[1] * m[6] * m[11] +
+              m[1] * m[7] * m[10] +
+              m[5] * m[2] * m[11] -
+              m[5] * m[3] * m[10] -
+              m[9] * m[2] * m[7] +
+              m[9] * m[3] * m[6];
+            inv[7] =
+              m[0] * m[6] * m[11] -
+              m[0] * m[7] * m[10] -
+              m[4] * m[2] * m[11] +
+              m[4] * m[3] * m[10] +
+              m[8] * m[2] * m[7] -
+              m[8] * m[3] * m[6];
+            inv[11] =
+              -m[0] * m[5] * m[11] +
+              m[0] * m[7] * m[9] +
+              m[4] * m[1] * m[11] -
+              m[4] * m[3] * m[9] -
+              m[8] * m[1] * m[7] +
+              m[8] * m[3] * m[5];
+            inv[15] =
+              m[0] * m[5] * m[10] -
+              m[0] * m[6] * m[9] -
+              m[4] * m[1] * m[10] +
+              m[4] * m[2] * m[9] +
+              m[8] * m[1] * m[6] -
+              m[8] * m[2] * m[5];
+            let det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
+            if (!det) return null;
+            det = 1.0 / det;
+            for (let i = 0; i < 16; i++) inv[i] *= det;
+            return inv;
+          },
+          transformPoint(m, p) {
+            const x = p[0],
+              y = p[1],
+              z = p[2];
+            const w = m[3] * x + m[7] * y + m[11] * z + m[15] || 1.0;
+            return [
+              (m[0] * x + m[4] * y + m[8] * z + m[12]) / w,
+              (m[1] * x + m[5] * y + m[9] * z + m[13]) / w,
+              (m[2] * x + m[6] * y + m[10] * z + m[14]) / w,
+              w,
+            ];
+          },
+        };
+
+        // =========================================================================
+        // 3. 全局教学状态：严格分离几何、基础UV、接缝偏移、相机与表面检查点P
+        // =========================================================================
+        const VERTEX_LABELS = ['A', 'B', 'C', 'D'];
+        const VERTEX_COLORS = ['#153653', '#11879B', '#0D9488', '#2563EB'];
+        const SEAM_OFFSET_U = 0.17; // 非整周期偏移，保证在 GL_REPEAT 下产生明显错位接缝
+
+        const DEFAULT_CAMERA = {
+          rect: { yaw: -0.26, pitch: 0.22, dist: 3.35 },
+          cube: { yaw: -0.58, pitch: 0.36, dist: 3.85 },
+        };
+
+        const state = {
+          model: 'rect', // 'rect' | 'cube'
+          texStyle: 'marker', // 'marker' | 'pure'
+          baseUVs: [
+            [0.0, 0.0], // A: 左下
+            [1.0, 0.0], // B: 右下
+            [1.0, 1.0], // C: 右上
+            [0.0, 1.0], // D: 左上
+          ],
+          selectedVertex: 0, // 当前选中的角点 0..3
+          showUvNumbers: true,
+          showTriangles: true,
+          simulateSeam: false,
+          uvViewMode: 'std', // 'std' | 'wide'
+          snapToGrid: false,
+          camera: { ...DEFAULT_CAMERA.rect },
+          // 表面检查点 P（以命中三角形 + 重心坐标存储，确保旋转相机或拖动UV时表面位置P纹丝不动）
+          pick: {
+            triName: 'ABC', // 'ABC' | 'ACD'
+            bary: [0.35, 0.4, 0.25], // 对应三角形三个顶点的重心权重 (w0, w1, w2)
+          },
+        };
+
+        function clamp(v, min, max) {
+          return Math.max(min, Math.min(max, v));
+        }
+
+        // =========================================================================
+        // 4. 程序生成 8×8 棋盘纹理（每格 32×32 像素 -> 256×256 RGBA）
+        //    保证左右两栏使用同一份数据源与一致的上下方向 (v=0 在底行)
+        // =========================================================================
+        const TEX_GRID = 8;
+        const CELL_PX = 32;
+        const TEX_DIM = TEX_GRID * CELL_PX; // 256
+        const texturePixels = new Uint8Array(TEX_DIM * TEX_DIM * 4);
+
+        function rebuildTexturePixels() {
+          // 标准配色：浅灰白与深海蓝灰棋盘，左下角 (i=0, j=0) 带有青蓝方向标记块
+          const lightRGB = [244, 247, 250];
+          const darkRGB = [30, 58, 82];
+          const markCyan = [17, 135, 155];
+          const markAmber = [217, 119, 6];
+
+          for (let row = 0; row < TEX_DIM; row++) {
+            // row = 0 对应图像最底行 (v 接近 0)
+            const j = Math.floor(row / CELL_PX);
+            for (let col = 0; col < TEX_DIM; col++) {
+              const i = Math.floor(col / CELL_PX);
+              const isLight = (i + j) % 2 === 1;
+              let rgb = isLight ? lightRGB : darkRGB;
+
+              if (state.texStyle === 'marker') {
+                // 在主纹理域左下角 (i=0, j=0) 绘制方向 L 形角标，并在 (i=1, j=0) 绘制指向 +u 的小箭头点
+                const localX = col % CELL_PX;
+                const localY = row % CELL_PX;
+                if (i === 0 && j === 0) {
+                  if (localX < 18 && localY < 18) {
+                    rgb = markCyan;
+                  }
+                } else if (i === 1 && j === 0) {
+                  if (localX >= 8 && localX <= 22 && localY >= 10 && localY <= 20) {
+                    rgb = markAmber;
+                  }
+                }
+              }
+
+              const idx = (row * TEX_DIM + col) * 4;
+              texturePixels[idx] = rgb[0];
+              texturePixels[idx + 1] = rgb[1];
+              texturePixels[idx + 2] = rgb[2];
+              texturePixels[idx + 3] = 255;
+            }
+          }
+        }
+
+        /**
+         * CPU 侧复刻 GL_REPEAT + GL_NEAREST 采样逻辑，保证底部读数与 GPU 严格一致
+         */
+        function sampleTextureCpu(u, v) {
+          // GL_REPEAT: 取小数部分 [0, 1)
+          const wu = u - Math.floor(u);
+          const wv = v - Math.floor(v);
+
+          // GL_NEAREST: 映射到 [0, TEX_DIM - 1]
+          const col = clamp(Math.floor(wu * TEX_DIM), 0, TEX_DIM - 1);
+          const row = clamp(Math.floor(wv * TEX_DIM), 0, TEX_DIM - 1);
+
+          const idx = (row * TEX_DIM + col) * 4;
+          return {
+            wrappedU: wu,
+            wrappedV: wv,
+            rgba: [
+              texturePixels[idx],
+              texturePixels[idx + 1],
+              texturePixels[idx + 2],
+              texturePixels[idx + 3],
+            ],
+          };
+        }
+
+        // =========================================================================
+        // 5. 固定三维几何定义：矩形面与立方体（各面独立存储顶点属性）
+        // =========================================================================
+
+        /**
+         * 获取当前模型高亮目标面的四个固定 3D 顶点：
+         * A: 左下, B: 右下, C: 右上, D: 左上
+         */
+        function getTargetQuadPositions() {
+          if (state.model === 'rect') {
+            return [
+              [-1.0, -1.0, 0.0], // A
+              [1.0, -1.0, 0.0], // B
+              [1.0, 1.0, 0.0], // C
+              [-1.0, 1.0, 0.0], // D
+            ];
+          } else {
+            // 立方体正前面 (z = +1.0) 作为高亮编辑目标面
+            return [
+              [-1.0, -1.0, 1.0], // A
+              [1.0, -1.0, 1.0], // B
+              [1.0, 1.0, 1.0], // C
+              [-1.0, 1.0, 1.0], // D
+            ];
+          }
+        }
+
+        /**
+         * 生成当前模型的固定几何数组与动态 UV 数组
+         * 目标面由两个三角形组成：ABC (0,1,2) 与 ACD (0,2,3)，共 6 个独立顶点
+         */
+        function buildGeometryAndUvBuffers() {
+          const quad = getTargetQuadPositions();
+          const uvA = state.baseUVs[0];
+          const uvB = state.baseUVs[1];
+          const uvC = state.baseUVs[2];
+          const uvD = state.baseUVs[3];
+
+          // 模拟接缝时，ACD 三角形的 UV 施加非整周期偏移
+          const du = state.simulateSeam ? SEAM_OFFSET_U : 0.0;
+          const uvA2 = [uvA[0] + du, uvA[1]];
+          const uvC2 = [uvC[0] + du, uvC[1]];
+          const uvD2 = [uvD[0] + du, uvD[1]];
+
+          const positions = [];
+          const uvs = [];
+          const highlights = [];
+
+          // 目标面三角形 1: A -> B -> C
+          positions.push(...quad[0], ...quad[1], ...quad[2]);
+          uvs.push(...uvA, ...uvB, ...uvC);
+          highlights.push(1.0, 1.0, 1.0);
+
+          // 目标面三角形 2: A -> C -> D
+          positions.push(...quad[0], ...quad[2], ...quad[3]);
+          uvs.push(...uvA2, ...uvC2, ...uvD2);
+          highlights.push(1.0, 1.0, 1.0);
+
+          // 若为立方体，追加其余 5 个面（每个面独立存储 6 个顶点，固定标准 [0,1] UV，highlight=0.0）
+          if (state.model === 'cube') {
+            const otherFaces = [
+              // 背面 (z = -1)
+              [
+                [1, -1, -1],
+                [-1, -1, -1],
+                [-1, 1, -1],
+                [1, 1, -1],
+              ],
+              // 右面 (x = +1)
+              [
+                [1, -1, 1],
+                [1, -1, -1],
+                [1, 1, -1],
+                [1, 1, 1],
+              ],
+              // 左面 (x = -1)
+              [
+                [-1, -1, -1],
+                [-1, -1, 1],
+                [-1, 1, 1],
+                [-1, 1, -1],
+              ],
+              // 顶面 (y = +1)
+              [
+                [-1, 1, 1],
+                [1, 1, 1],
+                [1, 1, -1],
+                [-1, 1, -1],
+              ],
+              // 底面 (y = -1)
+              [
+                [-1, -1, -1],
+                [1, -1, -1],
+                [1, -1, 1],
+                [-1, -1, 1],
+              ],
+            ];
+
+            for (const f of otherFaces) {
+              positions.push(...f[0], ...f[1], ...f[2]);
+              uvs.push(0, 0, 1, 0, 1, 1);
+              highlights.push(0.0, 0.0, 0.0);
+
+              positions.push(...f[0], ...f[2], ...f[3]);
+              uvs.push(0, 0, 1, 1, 0, 1);
+              highlights.push(0.0, 0.0, 0.0);
+            }
+          }
+
+          return {
+            positions: new Float32Array(positions),
+            uvs: new Float32Array(uvs),
+            highlights: new Float32Array(highlights),
+            vertexCount: positions.length / 3,
+          };
+        }
+
+        // =========================================================================
+        // 6. WebGL2 初始化与渲染管线管理
+        // =========================================================================
+        const glCanvas = document.getElementById('gl-canvas');
+        const gl = glCanvas.getContext('webgl2', { antialias: true, alpha: false });
+
+        let glState = null;
+
+        function initWebGL2() {
+          if (!gl) {
+            document.getElementById('gl-error-overlay').style.display = 'flex';
+            return false;
+          }
+
+          function compileShader(type, src) {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+              const log = gl.getShaderInfoLog(s);
+              gl.deleteShader(s);
+              throw new Error(log || 'Shader compile error');
+            }
+            return s;
+          }
+
+          try {
+            const vs = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER_SRC);
+            const fs = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SRC);
+            const program = gl.createProgram();
+            gl.attachShader(program, vs);
+            gl.attachShader(program, fs);
+            gl.linkProgram(program);
+            if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+              throw new Error(gl.getProgramInfoLog(program) || 'Program link error');
+            }
+
+            // 创建 VAO 与静态/动态缓冲
+            const vao = gl.createVertexArray();
+            gl.bindVertexArray(vao);
+
+            const posBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+            gl.enableVertexAttribArray(0);
+            gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+            const uvBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer);
+            gl.enableVertexAttribArray(1);
+            gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+
+            const hiBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, hiBuffer);
+            gl.enableVertexAttribArray(2);
+            gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+
+            // 叠加线框 VAO（用于绘制目标面边界与三角划分辅助线）
+            const wireVao = gl.createVertexArray();
+            gl.bindVertexArray(wireVao);
+            const wireBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, wireBuffer);
+            gl.enableVertexAttribArray(0);
+            gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+            gl.bindVertexArray(null);
+
+            // 创建并配置 GL_REPEAT + GL_NEAREST 纹理（不生成 mipmap）
+            const texture = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            // 显式指定像素起始行对应图像底部 (UNPACK_FLIP_Y_WEBGL = false 因为 texturePixels row=0 即为底行)
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.texImage2D(
+              gl.TEXTURE_2D,
+              0,
+              gl.RGBA,
+              TEX_DIM,
+              TEX_DIM,
+              0,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              texturePixels,
+            );
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+            glState = {
+              program,
+              vao,
+              posBuffer,
+              uvBuffer,
+              hiBuffer,
+              wireVao,
+              wireBuffer,
+              texture,
+              vertexCount: 0,
+              uniforms: {
+                uModel: gl.getUniformLocation(program, 'uModel'),
+                uView: gl.getUniformLocation(program, 'uView'),
+                uProjection: gl.getUniformLocation(program, 'uProjection'),
+                uTexture: gl.getUniformLocation(program, 'uTexture'),
+                uOverrideMode: gl.getUniformLocation(program, 'uOverrideMode'),
+                uOverrideColor: gl.getUniformLocation(program, 'uOverrideColor'),
+              },
+            };
+
+            uploadFullMeshToGpu();
+            return true;
+          } catch (err) {
+            document.getElementById('gl-error-msg').textContent =
+              '着色器编译或链接错误：' + err.message;
+            document.getElementById('gl-error-overlay').style.display = 'flex';
+            return false;
+          }
+        }
+
+        /**
+         * 切换模型时上传完整几何与属性
+         */
+        function uploadFullMeshToGpu() {
+          if (!glState) return;
+          const data = buildGeometryAndUvBuffers();
+          glState.vertexCount = data.vertexCount;
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, glState.posBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, data.positions, gl.STATIC_DRAW);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, glState.uvBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, data.uvs, gl.DYNAMIC_DRAW);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, glState.hiBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, data.highlights, gl.STATIC_DRAW);
+        }
+
+        /**
+         * 仅更新 UV 缓冲（拖动角点或切换预设时调用，几何缓冲零改动）
+         */
+        function uploadOnlyUvToGpu() {
+          if (!glState) return;
+          const data = buildGeometryAndUvBuffers();
+          gl.bindBuffer(gl.ARRAY_BUFFER, glState.uvBuffer);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.uvs);
+        }
+
+        function uploadTextureToGpu() {
+          if (!glState) return;
+          rebuildTexturePixels();
+          gl.bindTexture(gl.TEXTURE_2D, glState.texture);
+          gl.texSubImage2D(
+            gl.TEXTURE_2D,
+            0,
+            0,
+            0,
+            TEX_DIM,
+            TEX_DIM,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            texturePixels,
+          );
+        }
+
+        // =========================================================================
+        // 7. 相机矩阵、三维投影与逆投影射线求交 (表面点 P 精确计算)
+        // =========================================================================
+        function getCameraMatrices() {
+          const rect = glCanvas.getBoundingClientRect();
+          const aspect = Math.max(0.1, rect.width / Math.max(1, rect.height));
+          const proj = Mat4.perspective((40 * Math.PI) / 180, aspect, 0.1, 50.0);
+
+          const { yaw, pitch, dist } = state.camera;
+          const eye = [
+            dist * Math.cos(pitch) * Math.sin(yaw),
+            dist * Math.sin(pitch),
+            dist * Math.cos(pitch) * Math.cos(yaw),
+          ];
+          const view = Mat4.lookAt(eye, [0, 0, 0], [0, 1, 0]);
+          const model = Mat4.identity();
+          const vp = Mat4.multiply(proj, view);
+          return { model, view, proj, vp, eye };
+        }
+
+        /**
+         * 屏幕指针坐标 -> 世界空间逆投影射线 -> 与目标面两三角形 (ABC, ACD) 求交
+         * 返回命中三角形名称与精确三维重心权重 (w0, w1, w2)
+         */
+        function raycastTargetFace(clientX, clientY) {
+          const rect = glCanvas.getBoundingClientRect();
+          const ndcX = ((clientX - rect.left) / rect.width) * 2.0 - 1.0;
+          const ndcY = 1.0 - ((clientY - rect.top) / rect.height) * 2.0;
+
+          const { vp, eye } = getCameraMatrices();
+          const invVp = Mat4.invert(vp);
+          if (!invVp) return null;
+
+          const farPt = Mat4.transformPoint(invVp, [ndcX, ndcY, 1.0]);
+          const rayDir = Vec3.normalize(Vec3.sub([farPt[0], farPt[1], farPt[2]], eye));
+
+          const quad = getTargetQuadPositions();
+          // 目标面法线为 +Z (0, 0, 1)，若相机转到完全背面 (eye.z <= quad[0][2]) 则目标面被遮挡
+          if (eye[2] <= quad[0][2] + 0.02) {
+            return null;
+          }
+
+          // Möller-Trumbore 射线三角形求交
+          function intersectTri(v0, v1, v2) {
+            const e1 = Vec3.sub(v1, v0);
+            const e2 = Vec3.sub(v2, v0);
+            const h = Vec3.cross(rayDir, e2);
+            const a = Vec3.dot(e1, h);
+            if (Math.abs(a) < 1e-6) return null;
+
+            const f = 1.0 / a;
+            const s = Vec3.sub(eye, v0);
+            const u = f * Vec3.dot(s, h);
+            if (u < -1e-4 || u > 1.0 + 1e-4) return null;
+
+            const q = Vec3.cross(s, e1);
+            const v = f * Vec3.dot(rayDir, q);
+            if (v < -1e-4 || u + v > 1.0 + 1e-4) return null;
+
+            const t = f * Vec3.dot(e2, q);
+            if (t <= 0) return null;
+
+            const cu = clamp(u, 0, 1);
+            const cv = clamp(v, 0, 1 - cu);
+            const cw = Math.max(0, 1.0 - cu - cv);
+            return { t, bary: [cw, cu, cv] };
+          }
+
+          // 优先检测 ABC (0,1,2)，再检测 ACD (0,2,3)
+          const hitABC = intersectTri(quad[0], quad[1], quad[2]);
+          if (hitABC) return { triName: 'ABC', bary: hitABC.bary };
+
+          const hitACD = intersectTri(quad[0], quad[2], quad[3]);
+          if (hitACD) return { triName: 'ACD', bary: hitACD.bary };
+
+          return null;
+        }
+
+        /**
+         * 根据当前检查点 P 的三角形与重心权重，计算其三维坐标、插值UV及采样颜色
+         */
+        function evaluateCheckpointData() {
+          const quad = getTargetQuadPositions();
+          const { triName, bary } = state.pick;
+          const [w0, w1, w2] = bary;
+
+          const du = state.simulateSeam ? SEAM_OFFSET_U : 0.0;
+          let p0, p1, p2, uv0, uv1, uv2;
+
+          if (triName === 'ABC') {
+            p0 = quad[0];
+            p1 = quad[1];
+            p2 = quad[2];
+            uv0 = state.baseUVs[0];
+            uv1 = state.baseUVs[1];
+            uv2 = state.baseUVs[2];
+          } else {
+            p0 = quad[0];
+            p1 = quad[2];
+            p2 = quad[3];
+            uv0 = [state.baseUVs[0][0] + du, state.baseUVs[0][1]];
+            uv1 = [state.baseUVs[2][0] + du, state.baseUVs[2][1]];
+            uv2 = [state.baseUVs[3][0] + du, state.baseUVs[3][1]];
+          }
+
+          const pos3D = [
+            w0 * p0[0] + w1 * p1[0] + w2 * p2[0],
+            w0 * p0[1] + w1 * p1[1] + w2 * p2[1],
+            w0 * p0[2] + w1 * p1[2] + w2 * p2[2],
+          ];
+
+          const interpUV = [
+            w0 * uv0[0] + w1 * uv1[0] + w2 * uv2[0],
+            w0 * uv0[1] + w1 * uv1[1] + w2 * uv2[1],
+          ];
+
+          const sample = sampleTextureCpu(interpUV[0], interpUV[1]);
+
+          return {
+            triName,
+            bary,
+            pos3D,
+            interpUV,
+            sample,
+          };
+        }
+
+        // =========================================================================
+        // 8. 左栏：2D UV 编辑器绘制与角点检测
+        // =========================================================================
+        const uvCanvas = document.getElementById('uv-canvas');
+        const uvCtx = uvCanvas.getContext('2d');
+
+        // 离屏纹理预览图像（用于左栏平铺背景）
+        const offscreenTexCanvas = document.createElement('canvas');
+        offscreenTexCanvas.width = TEX_DIM;
+        offscreenTexCanvas.height = TEX_DIM;
+        const offscreenTexCtx = offscreenTexCanvas.getContext('2d');
+
+        function syncOffscreenTextureCanvas() {
+          const imgData = offscreenTexCtx.createImageData(TEX_DIM, TEX_DIM);
+          // 注意：Canvas 2D putImageData row=0 在顶部，而 texturePixels row=0 在底部 (v=0)
+          // 因此按垂直翻转行拷贝，使左栏预览图与 GPU 纹理方向严格一致
+          for (let y = 0; y < TEX_DIM; y++) {
+            const srcRow = TEX_DIM - 1 - y;
+            const srcOffset = srcRow * TEX_DIM * 4;
+            const dstOffset = y * TEX_DIM * 4;
+            imgData.data.set(texturePixels.subarray(srcOffset, srcOffset + TEX_DIM * 4), dstOffset);
+          }
+          offscreenTexCtx.putImageData(imgData, 0, 0);
+        }
+
+        function getUvViewportBounds() {
+          if (state.uvViewMode === 'wide') {
+            return { uMin: -1.15, uMax: 2.35, vMin: -1.15, vMax: 2.35 };
+          }
+          return { uMin: -0.35, uMax: 1.55, vMin: -0.35, vMax: 1.55 };
+        }
+
+        function getUvTransform() {
+          const rect = uvCanvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          const W = Math.max(100, Math.round(rect.width * dpr));
+          const H = Math.max(100, Math.round(rect.height * dpr));
+          if (uvCanvas.width !== W || uvCanvas.height !== H) {
+            uvCanvas.width = W;
+            uvCanvas.height = H;
+          }
+
+          const bounds = getUvViewportBounds();
+          const uSpan = bounds.uMax - bounds.uMin;
+          const vSpan = bounds.vMax - bounds.vMin;
+
+          const pad = 24 * dpr;
+          const scale = Math.min((W - pad * 2) / uSpan, (H - pad * 2) / vSpan);
+          const offsetX = (W - uSpan * scale) * 0.5;
+          const offsetY = (H - vSpan * scale) * 0.5;
+
+          return {
+            W,
+            H,
+            dpr,
+            bounds,
+            scale,
+            offsetX,
+            offsetY,
+            uvToPx(u, v) {
+              return {
+                x: offsetX + (u - bounds.uMin) * scale,
+                y: offsetY + (bounds.vMax - v) * scale,
+              };
+            },
+            pxToUv(clientX, clientY) {
+              const r = uvCanvas.getBoundingClientRect();
+              const px = (clientX - r.left) * dpr;
+              const py = (clientY - r.top) * dpr;
+              return [bounds.uMin + (px - offsetX) / scale, bounds.vMax - (py - offsetY) / scale];
+            },
+          };
+        }
+
+        /**
+         * 检测 UV 四边形是否发生退化（面积接近 0）或翻折（三角形有向面积反向/交叉）
+         */
+        function checkUvDegeneracy() {
+          const [A, B, C, D] = state.baseUVs;
+          const cross2D = (o, p, q) =>
+            (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+          const areaABC = cross2D(A, B, C);
+          const areaACD = cross2D(A, C, D);
+          // 正常初始映射下 areaABC = 1 > 0, areaACD = 1 > 0
+          if (Math.abs(areaABC) < 0.02 || Math.abs(areaACD) < 0.02) return true;
+          if (areaABC <= 0 || areaACD <= 0) return true;
+          return false;
+        }
+
+        function renderLeftUvEditor(cpData) {
+          const tf = getUvTransform();
+          const { W, H, dpr, bounds, scale } = tf;
+
+          uvCtx.setTransform(1, 0, 0, 1, 0, 0);
+          uvCtx.clearRect(0, 0, W, H);
+          uvCtx.imageSmoothingEnabled = false;
+
+          // 1. 平铺绘制重复纹理瓦片（主纹理域 [0,1]² 保持 100% 清晰，周期外淡化）
+          const uStart = Math.floor(bounds.uMin);
+          const uEnd = Math.ceil(bounds.uMax);
+          const vStart = Math.floor(bounds.vMin);
+          const vEnd = Math.ceil(bounds.vMax);
+
+          for (let iu = uStart; iu < uEnd; iu++) {
+            for (let iv = vStart; iv < vEnd; iv++) {
+              const topLeft = tf.uvToPx(iu, iv + 1);
+              const tilePx = scale;
+              const isPrimary = iu === 0 && iv === 0;
+
+              uvCtx.save();
+              uvCtx.globalAlpha = isPrimary ? 1.0 : 0.32;
+              uvCtx.drawImage(offscreenTexCanvas, topLeft.x, topLeft.y, tilePx, tilePx);
+              uvCtx.restore();
+
+              // 周期边界网格线
+              uvCtx.strokeStyle = isPrimary ? '#153653' : 'rgba(89, 112, 131, 0.35)';
+              uvCtx.lineWidth = (isPrimary ? 2.5 : 1.0) * dpr;
+              uvCtx.strokeRect(topLeft.x, topLeft.y, tilePx, tilePx);
+            }
+          }
+
+          // 2. 坐标轴刻度标注 (0, 1, 2)
+          uvCtx.save();
+          uvCtx.font = `700 ${Math.round(13 * dpr)}px ui-monospace, monospace`;
+          uvCtx.fillStyle = '#153653';
+          for (let k = uStart; k <= uEnd; k++) {
+            const pt = tf.uvToPx(k, 0);
+            uvCtx.fillText(`u=${k}`, pt.x + 3 * dpr, clamp(pt.y + 15 * dpr, 16 * dpr, H - 6 * dpr));
+          }
+          for (let k = vStart; k <= vEnd; k++) {
+            if (k === 0) continue;
+            const pt = tf.uvToPx(0, k);
+            uvCtx.fillText(`v=${k}`, clamp(pt.x + 4 * dpr, 6 * dpr, W - 45 * dpr), pt.y - 4 * dpr);
+          }
+          uvCtx.restore();
+
+          // 3. 绘制当前 UV 四边形连线 (AB, BC, CD, DA) 与对角线 AC
+          const pts = state.baseUVs.map((uv) => tf.uvToPx(uv[0], uv[1]));
+
+          uvCtx.save();
+          uvCtx.fillStyle = 'rgba(17, 135, 155, 0.14)';
+          uvCtx.beginPath();
+          uvCtx.moveTo(pts[0].x, pts[0].y);
+          uvCtx.lineTo(pts[1].x, pts[1].y);
+          uvCtx.lineTo(pts[2].x, pts[2].y);
+          uvCtx.lineTo(pts[3].x, pts[3].y);
+          uvCtx.closePath();
+          uvCtx.fill();
+
+          uvCtx.strokeStyle = '#11879B';
+          uvCtx.lineWidth = 2.6 * dpr;
+          uvCtx.stroke();
+
+          // 对角线 AC（显示两个 UV 三角形）
+          if (state.showTriangles) {
+            uvCtx.save();
+            uvCtx.strokeStyle = '#0D6978';
+            uvCtx.setLineDash([6 * dpr, 4 * dpr]);
+            uvCtx.lineWidth = 1.8 * dpr;
+            uvCtx.beginPath();
+            uvCtx.moveTo(pts[0].x, pts[0].y);
+            uvCtx.lineTo(pts[2].x, pts[2].y);
+            uvCtx.stroke();
+            uvCtx.restore();
+          }
+          uvCtx.restore();
+
+          // 4. 若开启“模拟接缝”，以琥珀色虚线绘制 ACD 的偏移 UV 三角形
+          if (state.simulateSeam) {
+            const pA2 = tf.uvToPx(state.baseUVs[0][0] + SEAM_OFFSET_U, state.baseUVs[0][1]);
+            const pC2 = tf.uvToPx(state.baseUVs[2][0] + SEAM_OFFSET_U, state.baseUVs[2][1]);
+            const pD2 = tf.uvToPx(state.baseUVs[3][0] + SEAM_OFFSET_U, state.baseUVs[3][1]);
+
+            uvCtx.save();
+            uvCtx.strokeStyle = '#D97706';
+            uvCtx.setLineDash([5 * dpr, 4 * dpr]);
+            uvCtx.lineWidth = 2.4 * dpr;
+            uvCtx.beginPath();
+            uvCtx.moveTo(pA2.x, pA2.y);
+            uvCtx.lineTo(pC2.x, pC2.y);
+            uvCtx.lineTo(pD2.x, pD2.y);
+            uvCtx.closePath();
+            uvCtx.stroke();
+
+            uvCtx.font = `700 ${Math.round(12 * dpr)}px sans-serif`;
+            uvCtx.fillStyle = '#D97706';
+            uvCtx.fillText('第二三角形(ACD)独立偏移UV', pD2.x + 6 * dpr, pD2.y - 6 * dpr);
+            uvCtx.restore();
+          }
+
+          // 5. 绘制检查点 P 对应的未寻址采样位置及 REPEAT 主域落点
+          const rawPt = tf.uvToPx(cpData.interpUV[0], cpData.interpUV[1]);
+          const wrapPt = tf.uvToPx(cpData.sample.wrappedU, cpData.sample.wrappedV);
+          const isOutOfPrimary =
+            cpData.interpUV[0] < 0 ||
+            cpData.interpUV[0] > 1 ||
+            cpData.interpUV[1] < 0 ||
+            cpData.interpUV[1] > 1;
+
+          uvCtx.save();
+          if (isOutOfPrimary) {
+            // 虚线连接原始 UV 与 REPEAT 折返后的主域位置
+            uvCtx.strokeStyle = '#10B981';
+            uvCtx.setLineDash([4 * dpr, 4 * dpr]);
+            uvCtx.lineWidth = 1.8 * dpr;
+            uvCtx.beginPath();
+            uvCtx.moveTo(rawPt.x, rawPt.y);
+            uvCtx.lineTo(wrapPt.x, wrapPt.y);
+            uvCtx.stroke();
+
+            // 绘制 REPEAT 后的主域采样点
+            uvCtx.fillStyle = '#10B981';
+            uvCtx.beginPath();
+            uvCtx.arc(wrapPt.x, wrapPt.y, 5.5 * dpr, 0, Math.PI * 2);
+            uvCtx.fill();
+          }
+
+          // 未寻址 UV 采样十字标
+          const crossArm = 8 * dpr;
+          uvCtx.strokeStyle = '#FFFFFF';
+          uvCtx.lineWidth = 4 * dpr;
+          uvCtx.beginPath();
+          uvCtx.moveTo(rawPt.x - crossArm, rawPt.y);
+          uvCtx.lineTo(rawPt.x + crossArm, rawPt.y);
+          uvCtx.moveTo(rawPt.x, rawPt.y - crossArm);
+          uvCtx.lineTo(rawPt.x, rawPt.y + crossArm);
+          uvCtx.stroke();
+
+          uvCtx.strokeStyle = '#10B981';
+          uvCtx.lineWidth = 2.4 * dpr;
+          uvCtx.beginPath();
+          uvCtx.moveTo(rawPt.x - crossArm, rawPt.y);
+          uvCtx.lineTo(rawPt.x + crossArm, rawPt.y);
+          uvCtx.moveTo(rawPt.x, rawPt.y - crossArm);
+          uvCtx.lineTo(rawPt.x, rawPt.y + crossArm);
+          uvCtx.stroke();
+          uvCtx.restore();
+
+          // 6. 绘制 A / B / C / D 拖动手柄
+          pts.forEach((p, idx) => {
+            const isSelected = idx === state.selectedVertex;
+            const radius = (isSelected ? 10 : 8) * dpr;
+
+            uvCtx.save();
+            uvCtx.fillStyle = isSelected ? '#11879B' : VERTEX_COLORS[idx];
+            uvCtx.strokeStyle = '#FFFFFF';
+            uvCtx.lineWidth = 2.5 * dpr;
+            uvCtx.beginPath();
+            uvCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+            uvCtx.fill();
+            uvCtx.stroke();
+
+            if (isSelected) {
+              uvCtx.strokeStyle = '#11879B';
+              uvCtx.lineWidth = 1.8 * dpr;
+              uvCtx.beginPath();
+              uvCtx.arc(p.x, p.y, radius + 4 * dpr, 0, Math.PI * 2);
+              uvCtx.stroke();
+            }
+
+            // 顶点字母与实时 UV 数值标签
+            const uv = state.baseUVs[idx];
+            const label = state.showUvNumbers
+              ? `${VERTEX_LABELS[idx]}(${uv[0].toFixed(2)}, ${uv[1].toFixed(2)})`
+              : VERTEX_LABELS[idx];
+
+            uvCtx.font = `700 ${Math.round(14 * dpr)}px ui-monospace, monospace`;
+            const textW = uvCtx.measureText(label).width;
+            const tx = clamp(p.x + 12 * dpr, 4 * dpr, W - textW - 8 * dpr);
+            const ty = clamp(p.y - 10 * dpr, 18 * dpr, H - 6 * dpr);
+
+            uvCtx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+            uvCtx.fillRect(tx - 3 * dpr, ty - 13 * dpr, textW + 6 * dpr, 17 * dpr);
+
+            uvCtx.fillStyle = '#153653';
+            uvCtx.fillText(label, tx, ty);
+            uvCtx.restore();
+          });
+        }
+
+        // =========================================================================
+        // 9. 右栏：WebGL2 三维模型渲染与二维投影叠加标记 (A/B/C/D 与检查点 P)
+        // =========================================================================
+        // 创建一个叠加在 WebGL2 上方的透明 2D 标注层（用于绘制清晰抗锯齿角点字母与检查点 P 十字）
+        const glOverlayCanvas = document.createElement('canvas');
+        glOverlayCanvas.style.position = 'absolute';
+        glOverlayCanvas.style.inset = '0';
+        glOverlayCanvas.style.width = '100%';
+        glOverlayCanvas.style.height = '100%';
+        glOverlayCanvas.style.pointerEvents = 'none';
+        glCanvas.parentElement.appendChild(glOverlayCanvas);
+        const glOverlayCtx = glOverlayCanvas.getContext('2d');
+
+        function renderRight3DScene(cpData) {
+          const rect = glCanvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          const W = Math.max(100, Math.round(rect.width * dpr));
+          const H = Math.max(100, Math.round(rect.height * dpr));
+
+          if (glCanvas.width !== W || glCanvas.height !== H) {
+            glCanvas.width = W;
+            glCanvas.height = H;
+          }
+          if (glOverlayCanvas.width !== W || glOverlayCanvas.height !== H) {
+            glOverlayCanvas.width = W;
+            glOverlayCanvas.height = H;
+          }
+
+          const { model, view, proj, vp, eye } = getCameraMatrices();
+
+          // A. WebGL2 三维渲染
+          if (gl && glState) {
+            gl.viewport(0, 0, W, H);
+            gl.clearColor(0.973, 0.98, 0.988, 1.0); // #F8FAFC 浅科学灰白背景
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.enable(gl.DEPTH_TEST);
+
+            gl.useProgram(glState.program);
+            gl.uniformMatrix4fv(glState.uniforms.uModel, false, model);
+            gl.uniformMatrix4fv(glState.uniforms.uView, false, view);
+            gl.uniformMatrix4fv(glState.uniforms.uProjection, false, proj);
+            gl.uniform1i(glState.uniforms.uTexture, 0);
+            gl.uniform1i(glState.uniforms.uOverrideMode, 0);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, glState.texture);
+
+            gl.bindVertexArray(glState.vao);
+            gl.drawArrays(gl.TRIANGLES, 0, glState.vertexCount);
+
+            // 叠加“显示三角形”细线（ABC / ACD 几何三角划分）
+            const quad = getTargetQuadPositions();
+            const zBias = 0.004; // 轻微向法线方向偏移防止深度冲突
+            const borderLines = [
+              quad[0][0],
+              quad[0][1],
+              quad[0][2] + zBias,
+              quad[1][0],
+              quad[1][1],
+              quad[1][2] + zBias,
+              quad[1][0],
+              quad[1][1],
+              quad[1][2] + zBias,
+              quad[2][0],
+              quad[2][1],
+              quad[2][2] + zBias,
+              quad[2][0],
+              quad[2][1],
+              quad[2][2] + zBias,
+              quad[3][0],
+              quad[3][1],
+              quad[3][2] + zBias,
+              quad[3][0],
+              quad[3][1],
+              quad[3][2] + zBias,
+              quad[0][0],
+              quad[0][1],
+              quad[0][2] + zBias,
+            ];
+
+            if (state.showTriangles) {
+              // 加入共享对角线 AC
+              borderLines.push(
+                quad[0][0],
+                quad[0][1],
+                quad[0][2] + zBias,
+                quad[2][0],
+                quad[2][1],
+                quad[2][2] + zBias,
+              );
+            }
+
+            gl.bindVertexArray(glState.wireVao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, glState.wireBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(borderLines), gl.DYNAMIC_DRAW);
+
+            gl.uniform1i(glState.uniforms.uOverrideMode, 1);
+            gl.uniform3f(glState.uniforms.uOverrideColor, 0.067, 0.529, 0.608); // 青蓝边框与划分线
+            gl.drawArrays(gl.LINES, 0, borderLines.length / 3);
+
+            gl.bindVertexArray(null);
+          }
+
+          // B. 二维投影叠加层：绘制目标面四角标记 A/B/C/D 与表面检查点 P
+          glOverlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+          glOverlayCtx.clearRect(0, 0, W, H);
+
+          const quad = getTargetQuadPositions();
+          // 背面剔除判断：目标面法线为 +Z，当相机位于 z <= 目标面 z 时，该面背对相机，不显示穿透角点
+          const isFrontFacing = eye[2] > quad[0][2] + 0.02;
+
+          function projectToScreen(pt3d) {
+            const clip = Mat4.transformPoint(vp, pt3d);
+            return {
+              x: (clip[0] * 0.5 + 0.5) * W,
+              y: (0.5 - clip[1] * 0.5) * H,
+            };
+          }
+
+          if (isFrontFacing) {
+            // 1. 绘制 A, B, C, D 固定几何顶点标记
+            quad.forEach((vPos, idx) => {
+              const sp = projectToScreen(vPos);
+              const isSel = idx === state.selectedVertex;
+              const r = (isSel ? 8 : 6) * dpr;
+
+              glOverlayCtx.save();
+              glOverlayCtx.fillStyle = isSel ? '#11879B' : VERTEX_COLORS[idx];
+              glOverlayCtx.strokeStyle = '#FFFFFF';
+              glOverlayCtx.lineWidth = 2 * dpr;
+              glOverlayCtx.beginPath();
+              glOverlayCtx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+              glOverlayCtx.fill();
+              glOverlayCtx.stroke();
+
+              const dx = idx === 0 || idx === 3 ? -22 * dpr : 10 * dpr;
+              const dy = idx === 0 || idx === 1 ? 18 * dpr : -8 * dpr;
+              glOverlayCtx.font = `700 ${Math.round(16 * dpr)}px sans-serif`;
+              glOverlayCtx.fillStyle = '#153653';
+              glOverlayCtx.fillText(VERTEX_LABELS[idx], sp.x + dx, sp.y + dy);
+              glOverlayCtx.restore();
+            });
+
+            // 2. 绘制选中表面检查点 P 的小型十字标记
+            const pScreen = projectToScreen(cpData.pos3D);
+            const arm = 9 * dpr;
+            glOverlayCtx.save();
+            glOverlayCtx.strokeStyle = '#FFFFFF';
+            glOverlayCtx.lineWidth = 4 * dpr;
+            glOverlayCtx.beginPath();
+            glOverlayCtx.moveTo(pScreen.x - arm, pScreen.y);
+            glOverlayCtx.lineTo(pScreen.x + arm, pScreen.y);
+            glOverlayCtx.moveTo(pScreen.x, pScreen.y - arm);
+            glOverlayCtx.lineTo(pScreen.x, pScreen.y + arm);
+            glOverlayCtx.stroke();
+
+            glOverlayCtx.strokeStyle = '#10B981';
+            glOverlayCtx.lineWidth = 2.4 * dpr;
+            glOverlayCtx.beginPath();
+            glOverlayCtx.moveTo(pScreen.x - arm, pScreen.y);
+            glOverlayCtx.lineTo(pScreen.x + arm, pScreen.y);
+            glOverlayCtx.moveTo(pScreen.x, pScreen.y - arm);
+            glOverlayCtx.lineTo(pScreen.x, pScreen.y + arm);
+            glOverlayCtx.stroke();
+
+            glOverlayCtx.font = `700 ${Math.round(15 * dpr)}px sans-serif`;
+            glOverlayCtx.fillStyle = '#065F46';
+            glOverlayCtx.fillText('P', pScreen.x + 10 * dpr, pScreen.y - 8 * dpr);
+            glOverlayCtx.restore();
+          }
+        }
+
+        // =========================================================================
+        // 10. 同步刷新 DOM 读数、警告状态与主调度循环
+        // =========================================================================
+        function updateDomUI(cpData) {
+          // 选中角点按钮高亮
+          document.querySelectorAll('.v-btn').forEach((btn) => {
+            const idx = parseInt(btn.dataset.vidx, 10);
+            btn.classList.toggle('active', idx === state.selectedVertex);
+          });
+
+          // 精确数值输入框同步
+          const selUv = state.baseUVs[state.selectedVertex];
+          const inU = document.getElementById('input-u');
+          const inV = document.getElementById('input-v');
+          if (document.activeElement !== inU) inU.value = Number(selUv[0].toFixed(3));
+          if (document.activeElement !== inV) inV.value = Number(selUv[1].toFixed(3));
+
+          // 退化或翻折警告
+          const isDegen = checkUvDegeneracy();
+          document.getElementById('uv-degenerate-banner').style.display = isDegen
+            ? 'block'
+            : 'none';
+
+          // 接缝说明条
+          document.getElementById('uv-seam-banner').style.display = state.simulateSeam
+            ? 'block'
+            : 'none';
+
+          // 底部检查点 P 详细数据
+          const [w0, w1, w2] = cpData.bary;
+          const [px, py, pz] = cpData.pos3D;
+          const [ru, rv] = cpData.interpUV;
+          const { wrappedU, wrappedV, rgba } = cpData.sample;
+
+          document.getElementById('insp-tri').textContent =
+            cpData.triName === 'ABC' ? 'ABC (共享对角线 AC)' : 'ACD (共享对角线 AC)';
+          document.getElementById('insp-pos').textContent =
+            `(${px.toFixed(3)}, ${py.toFixed(3)}, ${pz.toFixed(3)})`;
+          document.getElementById('insp-bary').textContent =
+            `(${w0.toFixed(3)}, ${w1.toFixed(3)}, ${w2.toFixed(3)})`;
+          document.getElementById('insp-uv-raw').textContent =
+            `(${ru.toFixed(3)}, ${rv.toFixed(3)})`;
+          document.getElementById('insp-uv-wrap').textContent =
+            `(${wrappedU.toFixed(3)}, ${wrappedV.toFixed(3)})`;
+
+          const cssRgb = `rgb(${rgba[0]}, ${rgba[1]}, ${rgba[2]})`;
+          document.getElementById('insp-swatch').style.backgroundColor = cssRgb;
+          document.getElementById('insp-color-text').textContent =
+            `RGB(${rgba[0]}, ${rgba[1]}, ${rgba[2]})`;
+        }
+
+        let rafScheduled = false;
+        function scheduleRender() {
+          if (rafScheduled) return;
+          rafScheduled = true;
+          requestAnimationFrame(() => {
+            rafScheduled = false;
+            const cpData = evaluateCheckpointData();
+            renderLeftUvEditor(cpData);
+            renderRight3DScene(cpData);
+            updateDomUI(cpData);
+          });
+        }
+
+        // =========================================================================
+        // 11. 交互事件绑定：左栏角点拖动、右栏视角旋转与射线点选、预设与控件
+        // =========================================================================
+
+        // 11.1 左栏 UV 手柄拖动 (Pointer Events + pointer capture)
+        let draggingUvIdx = -1;
+
+        uvCanvas.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const tf = getUvTransform();
+          const rect = uvCanvas.getBoundingClientRect();
+          const px = (e.clientX - rect.left) * tf.dpr;
+          const py = (e.clientY - rect.top) * tf.dpr;
+
+          // 命中检测：优先检测当前选中角点，再检测距离最近的角点
+          let bestIdx = -1;
+          let bestDist = 24 * tf.dpr;
+          const order = [state.selectedVertex, 0, 1, 2, 3];
+
+          for (const idx of order) {
+            const pt = tf.uvToPx(state.baseUVs[idx][0], state.baseUVs[idx][1]);
+            const d = Math.hypot(px - pt.x, py - pt.y);
+            if (d <= bestDist) {
+              bestDist = d;
+              bestIdx = idx;
+              break;
+            }
+          }
+
+          if (bestIdx !== -1) {
+            state.selectedVertex = bestIdx;
+            draggingUvIdx = bestIdx;
+            uvCanvas.setPointerCapture(e.pointerId);
+            scheduleRender();
+          }
+        });
+
+        uvCanvas.addEventListener('pointermove', (e) => {
+          if (draggingUvIdx === -1 || !uvCanvas.hasPointerCapture(e.pointerId)) return;
+          const tf = getUvTransform();
+          let [u, v] = tf.pxToUv(e.clientX, e.clientY);
+
+          if (state.snapToGrid) {
+            u = Math.round(u * 8) / 8;
+            v = Math.round(v * 8) / 8;
+          }
+
+          state.baseUVs[draggingUvIdx][0] = clamp(u, -2, 3);
+          state.baseUVs[draggingUvIdx][1] = clamp(v, -2, 3);
+          uploadOnlyUvToGpu();
+          scheduleRender();
+        });
+
+        const endUvDrag = (e) => {
+          if (draggingUvIdx !== -1) {
+            draggingUvIdx = -1;
+            try {
+              uvCanvas.releasePointerCapture(e.pointerId);
+            } catch (_) {}
+          }
+        };
+        uvCanvas.addEventListener('pointerup', endUvDrag);
+        uvCanvas.addEventListener('pointercancel', endUvDrag);
+
+        // 11.2 右栏：区分“点击选取表面点 P”与“拖动旋转观察视角”
+        let camDragActive = false;
+        let camMoved = false;
+        let downX = 0,
+          downY = 0;
+        let lastX = 0,
+          lastY = 0;
+
+        glCanvas.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          glCanvas.setPointerCapture(e.pointerId);
+          camDragActive = true;
+          camMoved = false;
+          downX = lastX = e.clientX;
+          downY = lastY = e.clientY;
+        });
+
+        glCanvas.addEventListener('pointermove', (e) => {
+          if (!camDragActive || !glCanvas.hasPointerCapture(e.pointerId)) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+
+          if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) {
+            camMoved = true;
+          }
+
+          if (camMoved) {
+            state.camera.yaw -= dx * 0.008;
+            state.camera.pitch = clamp(state.camera.pitch + dy * 0.008, -1.35, 1.35);
+            scheduleRender();
+          }
+        });
+
+        const endCamPointer = (e) => {
+          if (!camDragActive) return;
+          const wasClick = !camMoved;
+          camDragActive = false;
+          try {
+            glCanvas.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+
+          if (wasClick) {
+            const hit = raycastTargetFace(e.clientX, e.clientY);
+            const outsideBanner = document.getElementById('pick-outside-banner');
+            if (hit) {
+              state.pick.triName = hit.triName;
+              state.pick.bary = hit.bary;
+              outsideBanner.style.display = 'none';
+              scheduleRender();
+            } else {
+              outsideBanner.style.display = 'block';
+            }
+          }
+        };
+        glCanvas.addEventListener('pointerup', endCamPointer);
+        glCanvas.addEventListener('pointercancel', endCamPointer);
+
+        // 11.3 选中角点按钮与数值输入框
+        document.querySelectorAll('.v-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.selectedVertex = parseInt(btn.dataset.vidx, 10);
+            scheduleRender();
+          });
+        });
+
+        function bindUvNumberInput(el, axisIdx) {
+          const applyVal = () => {
+            const v = parseFloat(el.value);
+            if (!Number.isFinite(v)) return;
+            state.baseUVs[state.selectedVertex][axisIdx] = clamp(v, -2, 3);
+            uploadOnlyUvToGpu();
+            scheduleRender();
+          };
+          el.addEventListener('input', applyVal);
+          el.addEventListener('blur', () => {
+            const v = parseFloat(el.value);
+            const clamped = Number.isFinite(v) ? clamp(v, -2, 3) : 0;
+            state.baseUVs[state.selectedVertex][axisIdx] = clamped;
+            el.value = Number(clamped.toFixed(3));
+            uploadOnlyUvToGpu();
+            scheduleRender();
+          });
+        }
+        bindUvNumberInput(document.getElementById('input-u'), 0);
+        bindUvNumberInput(document.getElementById('input-v'), 1);
+
+        // 11.4 预设按钮统一更新逻辑
+        function applyPreset(name) {
+          if (name === 'normal') {
+            state.baseUVs = [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+              [0, 1],
+            ];
+          } else if (name === 'flipH') {
+            state.baseUVs = state.baseUVs.map(([u, v]) => [1 - u, v]);
+          } else if (name === 'rot90') {
+            // UV 坐标变换：(u, v) -> (v, 1 - u)
+            state.baseUVs = state.baseUVs.map(([u, v]) => [v, 1 - u]);
+          } else if (name === 'repeat2') {
+            state.baseUVs = [
+              [0, 0],
+              [2, 0],
+              [2, 1],
+              [0, 1],
+            ];
+            state.uvViewMode = 'wide';
+            document.getElementById('ctrl-uv-view').value = 'wide';
+          } else if (name === 'shear') {
+            state.baseUVs = [
+              [0, 0],
+              [1, 0],
+              [1.5, 1],
+              [0.5, 1],
+            ];
+          }
+          uploadOnlyUvToGpu();
+          scheduleRender();
+        }
+
+        document.querySelectorAll('[data-preset]').forEach((btn) => {
+          btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+        });
+
+        // 11.5 顶部与局部控件监听
+        document.getElementById('ctrl-model').addEventListener('change', (e) => {
+          state.model = e.target.value;
+          state.camera = { ...DEFAULT_CAMERA[state.model] };
+          state.pick = { triName: 'ABC', bary: [0.35, 0.4, 0.25] };
+          document.getElementById('pick-outside-banner').style.display = 'none';
+          uploadFullMeshToGpu();
+          scheduleRender();
+        });
+
+        document.getElementById('ctrl-tex-style').addEventListener('change', (e) => {
+          state.texStyle = e.target.value;
+          uploadTextureToGpu();
+          syncOffscreenTextureCanvas();
+          scheduleRender();
+        });
+
+        document.getElementById('chk-show-uv').addEventListener('change', (e) => {
+          state.showUvNumbers = e.target.checked;
+          scheduleRender();
+        });
+
+        document.getElementById('chk-show-tri').addEventListener('change', (e) => {
+          state.showTriangles = e.target.checked;
+          document.getElementById('tri-overlay-note').style.visibility = state.showTriangles
+            ? 'visible'
+            : 'hidden';
+          scheduleRender();
+        });
+
+        document.getElementById('chk-seam').addEventListener('change', (e) => {
+          state.simulateSeam = e.target.checked;
+          uploadOnlyUvToGpu();
+          scheduleRender();
+        });
+
+        document.getElementById('ctrl-uv-view').addEventListener('change', (e) => {
+          state.uvViewMode = e.target.value;
+          scheduleRender();
+        });
+
+        document.getElementById('chk-snap').addEventListener('change', (e) => {
+          state.snapToGrid = e.target.checked;
+        });
+
+        document.getElementById('btn-yaw-left').addEventListener('click', () => {
+          state.camera.yaw -= 0.28;
+          scheduleRender();
+        });
+
+        document.getElementById('btn-yaw-right').addEventListener('click', () => {
+          state.camera.yaw += 0.28;
+          scheduleRender();
+        });
+
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+          state.camera = { ...DEFAULT_CAMERA[state.model] };
+          scheduleRender();
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          state.baseUVs = [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+          ];
+          state.selectedVertex = 0;
+          state.simulateSeam = false;
+          state.uvViewMode = 'std';
+          state.snapToGrid = false;
+          state.camera = { ...DEFAULT_CAMERA[state.model] };
+          state.pick = { triName: 'ABC', bary: [0.35, 0.4, 0.25] };
+
+          document.getElementById('chk-seam').checked = false;
+          document.getElementById('ctrl-uv-view').value = 'std';
+          document.getElementById('chk-snap').checked = false;
+          document.getElementById('pick-outside-banner').style.display = 'none';
+
+          uploadFullMeshToGpu();
+          scheduleRender();
+        });
+
+        window.addEventListener('resize', scheduleRender);
+
+        // =========================================================================
+        // 12. 启动初始化
+        // =========================================================================
+        rebuildTexturePixels();
+        syncOffscreenTextureCanvas();
+        initWebGL2();
+        scheduleRender();
+      })();
+    </script>
+  </body>
+</html>

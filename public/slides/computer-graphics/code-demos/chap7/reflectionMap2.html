@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>第七章 · 球体环境映射</title>
+    <link rel="stylesheet" href="../demo.css" />
+  </head>
+  <body>
+    <button id="ButtonX">Rotate X</button>
+    <button id="ButtonY">Rotate Y</button>
+    <button id="ButtonZ">Rotate Z</button>
+    <button id="ButtonT">Toggle Rotation</button>
+
+    <script id="vertex-shader" type="x-shader/x-vertex">
+      #version 300 es
+
+      in vec4 aPosition;
+      in vec3 aNormal;
+      out vec3 R;
+
+      uniform mat4 uModelViewMatrix;
+      uniform mat4 uProjectionMatrix;
+      uniform mat3 uNormalMatrix;
+
+      void main()
+      {
+          gl_Position = uProjectionMatrix*uModelViewMatrix*aPosition;
+
+          vec3 eyePos  = normalize((uModelViewMatrix*aPosition).xyz);
+          vec3 N = normalize(uNormalMatrix*aNormal);
+
+          R = reflect(eyePos, N);
+      }
+    </script>
+
+    <script id="fragment-shader" type="x-shader/x-fragment">
+      #version 300 es
+
+      precision mediump float;
+
+      in vec3 R;
+      out vec4 fColor;
+
+      uniform samplerCube uTexMap;
+
+      void main()
+      {
+          fColor = texture(uTexMap, R);
+      }
+    </script>
+
+    <script type="text/javascript" src="../js/common/initShaders.js"></script>
+    <script type="text/javascript" src="../js/common/MVnew.js"></script>
+    <script type="text/javascript" src="../js/ch07/reflectionMap2.js"></script>
+
+    <canvas id="gl-canvas" width="1000" height="1000">
+      Oops ... your browser doesn't support the HTML5 canvas element
+    </canvas>
+  </body>
+</html>

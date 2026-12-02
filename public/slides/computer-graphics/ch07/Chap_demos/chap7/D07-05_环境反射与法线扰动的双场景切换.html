@@ -1,0 +1,1868 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D07-05 · 环境反射与法线扰动的双场景切换</title>
+    <style>
+      /* 极简现代教材风格：高对比深蓝/青蓝/琥珀配色，适合教室投影与 16:9 显示 */
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy-primary: #153653;
+        --slate-secondary: #597083;
+        --cyan-accent: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --blue-accent: #2563eb;
+        --green-valid: #10b981;
+        --amber-warn: #d97706;
+        --red-accent: #c74b5a;
+        --border-light: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Roboto,
+          sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        background-color: var(--bg-page);
+        color: var(--navy-primary);
+        line-height: 1.45;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      header.top-bar {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border-light);
+        padding: 10px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .title-block {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+        color: var(--navy-primary);
+      }
+
+      .app-subtitle {
+        font-size: 13px;
+        color: var(--slate-secondary);
+      }
+
+      .mode-switch-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      button.mode-btn {
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        padding: 8px 18px;
+        border-radius: 9px;
+        border: 1.5px solid var(--border-light);
+        background: var(--bg-page);
+        color: var(--navy-primary);
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      button.mode-btn:hover {
+        border-color: var(--cyan-accent);
+        background: #ffffff;
+      }
+
+      button.mode-btn.active {
+        background: var(--cyan-accent);
+        color: #ffffff;
+        border-color: var(--cyan-accent);
+        box-shadow: 0 4px 12px rgba(17, 135, 155, 0.25);
+      }
+
+      main.workspace {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 420px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      @media (max-width: 1120px) {
+        main.workspace {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .viewport-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .canvas-frame {
+        position: relative;
+        background: #ffffff;
+        border: 1.5px solid var(--border-light);
+        border-radius: 12px;
+        overflow: hidden;
+        flex: 1;
+        min-height: 460px;
+        box-shadow: 0 4px 14px rgba(21, 54, 83, 0.05);
+      }
+
+      canvas#gl-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      canvas#gl-canvas:active {
+        cursor: grabbing;
+      }
+
+      .canvas-badge-tl {
+        position: absolute;
+        top: 12px;
+        left: 14px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid var(--border-light);
+        padding: 5px 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        pointer-events: none;
+      }
+
+      .canvas-badge-tr {
+        position: absolute;
+        top: 12px;
+        right: 14px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid var(--border-light);
+        padding: 5px 12px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-family: var(--font-mono);
+        font-weight: 600;
+        color: var(--cyan-dark);
+        pointer-events: none;
+      }
+
+      .canvas-hint {
+        position: absolute;
+        bottom: 12px;
+        left: 14px;
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid var(--border-light);
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        color: var(--slate-secondary);
+        pointer-events: none;
+      }
+
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-left: 5px solid var(--amber-warn);
+        border-radius: 10px;
+        padding: 10px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .explain-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--amber-warn);
+      }
+
+      .explain-text {
+        font-size: 14px;
+        color: var(--navy-primary);
+        line-height: 1.5;
+      }
+
+      aside.control-panel {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        overflow-y: auto;
+        max-height: calc(100vh - 96px);
+      }
+
+      .ctrl-group {
+        border-bottom: 1px solid var(--border-light);
+        padding-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .ctrl-group:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .ctrl-group-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+
+      .ctrl-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .ctrl-label-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--navy-primary);
+      }
+
+      .ctrl-val {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        color: var(--cyan-dark);
+        background: var(--cyan-light);
+        padding: 1px 7px;
+        border-radius: 5px;
+      }
+
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--cyan-accent);
+        cursor: pointer;
+      }
+
+      select {
+        width: 100%;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 6px 10px;
+        border-radius: 7px;
+        border: 1.5px solid var(--border-light);
+        background: var(--bg-page);
+        color: var(--navy-primary);
+        cursor: pointer;
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--bg-subtle);
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+
+      .switch-btn {
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 6px;
+        border: 1.5px solid var(--border-light);
+        background: #ffffff;
+        color: var(--slate-secondary);
+        cursor: pointer;
+      }
+
+      .switch-btn.on {
+        background: var(--green-valid);
+        color: #ffffff;
+        border-color: var(--green-valid);
+      }
+
+      .vector-readout {
+        background: var(--bg-subtle);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--navy-primary);
+        line-height: 1.55;
+      }
+
+      .code-box {
+        background: #ffffff;
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        padding: 9px 11px;
+        font-family: var(--font-mono);
+        font-size: 11.8px;
+        line-height: 1.5;
+        color: #153653;
+        white-space: pre;
+        overflow-x: auto;
+      }
+
+      .c-kw {
+        color: #be123c;
+        font-weight: 700;
+      }
+      .c-fn {
+        color: #0369a1;
+        font-weight: 700;
+      }
+      .c-cm {
+        color: #64748b;
+        font-style: italic;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      #webgl-error {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: #ffffff;
+        z-index: 9999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="webgl-error">
+      <h2 style="color: #dc2626; margin-bottom: 10px">WebGL 2.0 初始化失败</h2>
+      <p>请使用支持 WebGL2 的现代浏览器（Chrome / Edge / Firefox）并开启硬件加速。</p>
+    </div>
+
+    <header class="top-bar">
+      <div class="title-block">
+        <div class="app-title">D07-05 · 环境反射与法线扰动的双场景交互实验台</div>
+        <div class="app-subtitle">
+          WebGL2 原生实现 · 通用模型（球体 / 犹他茶壶 / 环面结 / 平面）· 实时参数与 GLSL 对照
+        </div>
+      </div>
+      <div class="mode-switch-bar">
+        <button class="mode-btn active" data-mode="env">场景 A：环境反射（CubeMap）</button>
+        <button class="mode-btn" data-mode="bump">场景 B：凹凸 / 法线映射（TBN）</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="viewport-section">
+        <div class="canvas-frame">
+          <canvas id="gl-canvas"></canvas>
+          <div class="canvas-badge-tl" id="scene-badge">场景 A · 环境反射（samplerCube）</div>
+          <div class="canvas-badge-tr" id="mesh-badge">Utah Teapot · 3200 三角形</div>
+          <div class="canvas-hint">鼠标/触摸拖拽旋转视角 · 滚轮缩放距离</div>
+        </div>
+
+        <div class="explain-bar">
+          <div class="explain-title" id="explain-title">
+            原理要点：三维反射方向 R 替代静态 UV 查询
+          </div>
+          <div class="explain-text" id="explain-text">
+            环境映射不求光线与场景交点，而是在片元阶段由法线 N 与视线 V 算出反射方向 R = reflect(-V,
+            N)，由 GPU 硬件根据主轴选定 Cubemap 的对应面并采样颜色。
+          </div>
+        </div>
+      </section>
+
+      <aside class="control-panel">
+        <!-- 1. 通用模型与纹理选择 -->
+        <div class="ctrl-group">
+          <div class="ctrl-group-title">1. 三维模型与纹理素材</div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row"><label for="sel-model">通用三维模型</label></div>
+            <select id="sel-model">
+              <option value="sphere" selected>Sphere（标准球体）</option>
+              <option value="teapot">Utah Teapot（犹他茶壶）</option>
+              <option value="torusKnot">Torus Knot（环面结）</option>
+              <option value="plane">Plane（矩形墙面 · 测轮廓对比）</option>
+            </select>
+          </div>
+          <div class="ctrl-row" id="row-env-tex">
+            <div class="ctrl-label-row"><label for="sel-env-tex">6面立方体环境贴图</label></div>
+            <select id="sel-env-tex">
+              <option value="sky" selected>户外晴空远景（蓝天/太阳/远山/地面）</option>
+              <option value="studio">室内展厅灯光（暖色灯带/天窗）</option>
+              <option value="debug">方向调试盒（+X/-X/+Y/-Y/+Z/-Z 色块）</option>
+            </select>
+          </div>
+          <div class="ctrl-row hidden" id="row-bump-tex">
+            <div class="ctrl-label-row"><label for="sel-bump-tex">颜色 + 法线纹理素材</label></div>
+            <select id="sel-bump-tex">
+              <option value="brick" selected>红砖墙（Brick Wall + 砖缝法线）</option>
+              <option value="stone">鹅卵石地面（Cobblestone + 凹凸）</option>
+              <option value="orange">橘皮表面（Orange Peel 高频凹凸）</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 2A. 环境反射专属参数 -->
+        <div class="ctrl-group" id="group-env-ctrl">
+          <div class="ctrl-group-title">2. 环境反射动态参数</div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row">
+              <label for="rng-reflect">环境反射强度 (Reflectivity)</label>
+              <span class="ctrl-val" id="val-reflect">0.92</span>
+            </div>
+            <input type="range" id="rng-reflect" min="0" max="1" step="0.02" value="0.92" />
+          </div>
+          <div class="toggle-row">
+            <span>显示背景天空盒 (Skybox)</span>
+            <button type="button" id="btn-skybox" class="switch-btn on">已开启</button>
+          </div>
+        </div>
+
+        <!-- 2B. 凹凸/法线映射专属参数 -->
+        <div class="ctrl-group hidden" id="group-bump-ctrl">
+          <div class="ctrl-group-title">2. 凹凸 / 法线映射动态参数</div>
+          <div class="toggle-row">
+            <span>启用法线贴图 (TBN 扰动 N')</span>
+            <button type="button" id="btn-bump-enable" class="switch-btn on">已开启</button>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row">
+              <label for="rng-bump-scale">凹凸强度 (Bump Scale)</label>
+              <span class="ctrl-val" id="val-bump-scale">1.20</span>
+            </div>
+            <input type="range" id="rng-bump-scale" min="0" max="2.5" step="0.05" value="1.2" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row">
+              <label for="rng-uv-tile">UV 平铺倍数 (Tile)</label>
+              <span class="ctrl-val" id="val-uv-tile">2.0×</span>
+            </div>
+            <input type="range" id="rng-uv-tile" min="1" max="5" step="0.5" value="2.0" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row">
+              <label for="rng-light-ang">光源方位角 (Light Azimuth)</label>
+              <span class="ctrl-val" id="val-light-ang">42°</span>
+            </div>
+            <input type="range" id="rng-light-ang" min="0" max="360" step="2" value="42" />
+          </div>
+          <div class="toggle-row">
+            <span>光源自动环绕动画</span>
+            <button type="button" id="btn-light-orbit" class="switch-btn">已暂停</button>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label-row"><label for="sel-view-mode">可视化视图切换</label></div>
+            <select id="sel-view-mode">
+              <option value="lit" selected>最终光照渲染（Base × Light）</option>
+              <option value="normalMap">查看蓝紫法线贴图（N_tangent RGB）</option>
+              <option value="worldNormal">查看世界法线（N_world RGB）</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 3. 实时采样数值读数 -->
+        <div class="ctrl-group">
+          <div class="ctrl-group-title">3. 中心采样点实时向量 / 坐标</div>
+          <div class="vector-readout" id="vector-readout">正在初始化 WebGL2 数据...</div>
+        </div>
+
+        <!-- 4. 核心 GLSL ES 3.00 代码对照 -->
+        <div class="ctrl-group">
+          <div class="ctrl-group-title">4. 核心 GLSL ES 3.00 片元代码</div>
+          <div class="code-box" id="code-box"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+
+        const canvas = document.getElementById('gl-canvas');
+        const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+        if (!gl) {
+          document.getElementById('webgl-error').style.display = 'flex';
+          return;
+        }
+
+        // ============================================================
+        // 1. 轻量级 4x4 矩阵与向量数学工具
+        // ============================================================
+        function perspective(fovy, aspect, near, far) {
+          const f = 1.0 / Math.tan(fovy / 2);
+          const nf = 1 / (near - far);
+          return new Float32Array([
+            f / aspect,
+            0,
+            0,
+            0,
+            0,
+            f,
+            0,
+            0,
+            0,
+            0,
+            (far + near) * nf,
+            -1,
+            0,
+            0,
+            2 * far * near * nf,
+            0,
+          ]);
+        }
+
+        function lookAt(eye, center, up) {
+          let zx = eye[0] - center[0],
+            zy = eye[1] - center[1],
+            zz = eye[2] - center[2];
+          let len = Math.hypot(zx, zy, zz) || 1;
+          zx /= len;
+          zy /= len;
+          zz /= len;
+          let xx = up[1] * zz - up[2] * zy,
+            xy = up[2] * zx - up[0] * zz,
+            xz = up[0] * zy - up[1] * zx;
+          len = Math.hypot(xx, xy, xz) || 1;
+          xx /= len;
+          xy /= len;
+          xz /= len;
+          const yx = zy * xz - zz * xy,
+            yy = zz * xx - zx * xz,
+            yz = zx * xy - zy * xx;
+          return new Float32Array([
+            xx,
+            yx,
+            zx,
+            0,
+            xy,
+            yy,
+            zy,
+            0,
+            xz,
+            yz,
+            zz,
+            0,
+            -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+            -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+            -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+            1,
+          ]);
+        }
+
+        function multiplyMat4(a, b) {
+          const out = new Float32Array(16);
+          for (let c = 0; c < 4; c++) {
+            for (let r = 0; r < 4; r++) {
+              out[c * 4 + r] =
+                a[0 * 4 + r] * b[c * 4 + 0] +
+                a[1 * 4 + r] * b[c * 4 + 1] +
+                a[2 * 4 + r] * b[c * 4 + 2] +
+                a[3 * 4 + r] * b[c * 4 + 3];
+            }
+          }
+          return out;
+        }
+
+        function invertMat4(m) {
+          const out = new Float32Array(16);
+          const a00 = m[0],
+            a01 = m[1],
+            a02 = m[2],
+            a03 = m[3];
+          const a10 = m[4],
+            a11 = m[5],
+            a12 = m[6],
+            a13 = m[7];
+          const a20 = m[8],
+            a21 = m[9],
+            a22 = m[10],
+            a23 = m[11];
+          const a30 = m[12],
+            a31 = m[13],
+            a32 = m[14],
+            a33 = m[15];
+          const b00 = a00 * a11 - a01 * a10,
+            b01 = a00 * a12 - a02 * a10,
+            b02 = a00 * a13 - a03 * a10;
+          const b03 = a01 * a12 - a02 * a11,
+            b04 = a01 * a13 - a03 * a11,
+            b05 = a02 * a13 - a03 * a12;
+          const b06 = a20 * a31 - a21 * a30,
+            b07 = a20 * a32 - a22 * a30,
+            b08 = a20 * a33 - a23 * a30;
+          const b09 = a21 * a32 - a22 * a31,
+            b10 = a21 * a33 - a23 * a31,
+            b11 = a22 * a33 - a23 * a32;
+          let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+          if (!det) return null;
+          det = 1.0 / det;
+          out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+          out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+          out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+          out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+          out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+          out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+          out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+          out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+          out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+          out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+          out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+          out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+          out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+          out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+          out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+          out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+          return out;
+        }
+
+        // ============================================================
+        // 2. 通用三维模型生成器（含位置、法线、UV、切线 T）
+        // ============================================================
+        const TEAPOT_VERTICES = [
+          1.4, 0, 2.4, 1.4, -0.784, 2.4, 0.784, -1.4, 2.4, 0, -1.4, 2.4, 1.337, 0, 2.531, 1.337,
+          -0.749, 2.531, 0.749, -1.337, 2.531, 0, -1.337, 2.531, 1.438, 0, 2.531, 1.438, -0.805,
+          2.531, 0.805, -1.438, 2.531, 0, -1.438, 2.531, 1.5, 0, 2.4, 1.5, -0.84, 2.4, 0.84, -1.5,
+          2.4, 0, -1.5, 2.4, -0.784, -1.4, 2.4, -1.4, -0.784, 2.4, -1.4, 0, 2.4, -0.749, -1.337,
+          2.531, -1.337, -0.749, 2.531, -1.337, 0, 2.531, -0.805, -1.438, 2.531, -1.438, -0.805,
+          2.531, -1.438, 0, 2.531, -0.84, -1.5, 2.4, -1.5, -0.84, 2.4, -1.5, 0, 2.4, -1.4, 0.784,
+          2.4, -0.784, 1.4, 2.4, 0, 1.4, 2.4, -1.337, 0.749, 2.531, -0.749, 1.337, 2.531, 0, 1.337,
+          2.531, -1.438, 0.805, 2.531, -0.805, 1.438, 2.531, 0, 1.438, 2.531, -1.5, 0.84, 2.4,
+          -0.84, 1.5, 2.4, 0, 1.5, 2.4, 0.784, 1.4, 2.4, 1.4, 0.784, 2.4, 0.749, 1.337, 2.531,
+          1.337, 0.749, 2.531, 0.805, 1.438, 2.531, 1.438, 0.805, 2.531, 0.84, 1.5, 2.4, 1.5, 0.84,
+          2.4, 1.75, 0, 1.875, 1.75, -0.98, 1.875, 0.98, -1.75, 1.875, 0, -1.75, 1.875, 2, 0, 1.35,
+          2, -1.12, 1.35, 1.12, -2, 1.35, 0, -2, 1.35, 2, 0, 0.9, 2, -1.12, 0.9, 1.12, -2, 0.9, 0,
+          -2, 0.9, -0.98, -1.75, 1.875, -1.75, -0.98, 1.875, -1.75, 0, 1.875, -1.12, -2, 1.35, -2,
+          -1.12, 1.35, -2, 0, 1.35, -1.12, -2, 0.9, -2, -1.12, 0.9, -2, 0, 0.9, -1.75, 0.98, 1.875,
+          -0.98, 1.75, 1.875, 0, 1.75, 1.875, -2, 1.12, 1.35, -1.12, 2, 1.35, 0, 2, 1.35, -2, 1.12,
+          0.9, -1.12, 2, 0.9, 0, 2, 0.9, 0.98, 1.75, 1.875, 1.75, 0.98, 1.875, 1.12, 2, 1.35, 2,
+          1.12, 1.35, 1.12, 2, 0.9, 2, 1.12, 0.9, 2, 0, 0.45, 2, -1.12, 0.45, 1.12, -2, 0.45, 0, -2,
+          0.45, 1.5, 0, 0.225, 1.5, -0.84, 0.225, 0.84, -1.5, 0.225, 0, -1.5, 0.225, 1.5, 0, 0.15,
+          1.5, -0.84, 0.15, 0.84, -1.5, 0.15, 0, -1.5, 0.15, -1.12, -2, 0.45, -2, -1.12, 0.45, -2,
+          0, 0.45, -0.84, -1.5, 0.225, -1.5, -0.84, 0.225, -1.5, 0, 0.225, -0.84, -1.5, 0.15, -1.5,
+          -0.84, 0.15, -1.5, 0, 0.15, -2, 1.12, 0.45, -1.12, 2, 0.45, 0, 2, 0.45, -1.5, 0.84, 0.225,
+          -0.84, 1.5, 0.225, 0, 1.5, 0.225, -1.5, 0.84, 0.15, -0.84, 1.5, 0.15, 0, 1.5, 0.15, 1.12,
+          2, 0.45, 2, 1.12, 0.45, 0.84, 1.5, 0.225, 1.5, 0.84, 0.225, 0.84, 1.5, 0.15, 1.5, 0.84,
+          0.15, -1.6, 0, 2.025, -1.6, -0.3, 2.025, -1.5, -0.3, 2.25, -1.5, 0, 2.25, -2.3, 0, 2.025,
+          -2.3, -0.3, 2.025, -2.5, -0.3, 2.25, -2.5, 0, 2.25, -2.7, 0, 2.025, -2.7, -0.3, 2.025, -3,
+          -0.3, 2.25, -3, 0, 2.25, -2.7, 0, 1.8, -2.7, -0.3, 1.8, -3, -0.3, 1.8, -3, 0, 1.8, -1.5,
+          0.3, 2.25, -1.6, 0.3, 2.025, -2.5, 0.3, 2.25, -2.3, 0.3, 2.025, -3, 0.3, 2.25, -2.7, 0.3,
+          2.025, -3, 0.3, 1.8, -2.7, 0.3, 1.8, -2.7, 0, 1.575, -2.7, -0.3, 1.575, -3, -0.3, 1.35,
+          -3, 0, 1.35, -2.5, 0, 1.125, -2.5, -0.3, 1.125, -2.65, -0.3, 0.9375, -2.65, 0, 0.9375, -2,
+          -0.3, 0.9, -1.9, -0.3, 0.6, -1.9, 0, 0.6, -3, 0.3, 1.35, -2.7, 0.3, 1.575, -2.65, 0.3,
+          0.9375, -2.5, 0.3, 1.125, -1.9, 0.3, 0.6, -2, 0.3, 0.9, 1.7, 0, 1.425, 1.7, -0.66, 1.425,
+          1.7, -0.66, 0.6, 1.7, 0, 0.6, 2.6, 0, 1.425, 2.6, -0.66, 1.425, 3.1, -0.66, 0.825, 3.1, 0,
+          0.825, 2.3, 0, 2.1, 2.3, -0.25, 2.1, 2.4, -0.25, 2.025, 2.4, 0, 2.025, 2.7, 0, 2.4, 2.7,
+          -0.25, 2.4, 3.3, -0.25, 2.4, 3.3, 0, 2.4, 1.7, 0.66, 0.6, 1.7, 0.66, 1.425, 3.1, 0.66,
+          0.825, 2.6, 0.66, 1.425, 2.4, 0.25, 2.025, 2.3, 0.25, 2.1, 3.3, 0.25, 2.4, 2.7, 0.25, 2.4,
+          2.8, 0, 2.475, 2.8, -0.25, 2.475, 3.525, -0.25, 2.494, 3.525, 0, 2.494, 2.9, 0, 2.475,
+          2.9, -0.15, 2.475, 3.45, -0.15, 2.513, 3.45, 0, 2.513, 2.8, 0, 2.4, 2.8, -0.15, 2.4, 3.2,
+          -0.15, 2.4, 3.2, 0, 2.4, 3.525, 0.25, 2.494, 2.8, 0.25, 2.475, 3.45, 0.15, 2.513, 2.9,
+          0.15, 2.475, 3.2, 0.15, 2.4, 2.8, 0.15, 2.4, 0, 0, 3.15, 0.8, 0, 3.15, 0.8, -0.45, 3.15,
+          0.45, -0.8, 3.15, 0, -0.8, 3.15, 0, 0, 2.85, 0.2, 0, 2.7, 0.2, -0.112, 2.7, 0.112, -0.2,
+          2.7, 0, -0.2, 2.7, -0.45, -0.8, 3.15, -0.8, -0.45, 3.15, -0.8, 0, 3.15, -0.112, -0.2, 2.7,
+          -0.2, -0.112, 2.7, -0.2, 0, 2.7, -0.8, 0.45, 3.15, -0.45, 0.8, 3.15, 0, 0.8, 3.15, -0.2,
+          0.112, 2.7, -0.112, 0.2, 2.7, 0, 0.2, 2.7, 0.45, 0.8, 3.15, 0.8, 0.45, 3.15, 0.112, 0.2,
+          2.7, 0.2, 0.112, 2.7, 0.4, 0, 2.55, 0.4, -0.224, 2.55, 0.224, -0.4, 2.55, 0, -0.4, 2.55,
+          1.3, 0, 2.55, 1.3, -0.728, 2.55, 0.728, -1.3, 2.55, 0, -1.3, 2.55, 1.3, 0, 2.4, 1.3,
+          -0.728, 2.4, 0.728, -1.3, 2.4, 0, -1.3, 2.4, -0.224, -0.4, 2.55, -0.4, -0.224, 2.55, -0.4,
+          0, 2.55, -0.728, -1.3, 2.55, -1.3, -0.728, 2.55, -1.3, 0, 2.55, -0.728, -1.3, 2.4, -1.3,
+          -0.728, 2.4, -1.3, 0, 2.4, -0.4, 0.224, 2.55, -0.224, 0.4, 2.55, 0, 0.4, 2.55, -1.3,
+          0.728, 2.55, -0.728, 1.3, 2.55, 0, 1.3, 2.55, -1.3, 0.728, 2.4, -0.728, 1.3, 2.4, 0, 1.3,
+          2.4, 0.224, 0.4, 2.55, 0.4, 0.224, 2.55, 0.728, 1.3, 2.55, 1.3, 0.728, 2.55, 0.728, 1.3,
+          2.4, 1.3, 0.728, 2.4, 0, 0, 0, 1.425, 0, 0, 1.425, 0.798, 0, 0.798, 1.425, 0, 0, 1.425, 0,
+          1.5, 0, 0.075, 1.5, 0.84, 0.075, 0.84, 1.5, 0.075, 0, 1.5, 0.075, -0.798, 1.425, 0,
+          -1.425, 0.798, 0, -1.425, 0, 0, -0.84, 1.5, 0.075, -1.5, 0.84, 0.075, -1.5, 0, 0.075,
+          -1.425, -0.798, 0, -0.798, -1.425, 0, 0, -1.425, 0, -1.5, -0.84, 0.075, -0.84, -1.5,
+          0.075, 0, -1.5, 0.075, 0.798, -1.425, 0, 1.425, -0.798, 0, 0.84, -1.5, 0.075, 1.5, -0.84,
+          0.075,
+        ];
+        const TEAPOT_PATCHES = [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 3, 16, 17, 18, 7, 19, 20, 21, 11,
+          22, 23, 24, 15, 25, 26, 27, 18, 28, 29, 30, 21, 31, 32, 33, 24, 34, 35, 36, 27, 37, 38,
+          39, 30, 40, 41, 0, 33, 42, 43, 4, 36, 44, 45, 8, 39, 46, 47, 12, 12, 13, 14, 15, 48, 49,
+          50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 15, 25, 26, 27, 51, 60, 61, 62, 55, 63, 64, 65,
+          59, 66, 67, 68, 27, 37, 38, 39, 62, 69, 70, 71, 65, 72, 73, 74, 68, 75, 76, 77, 39, 46,
+          47, 12, 71, 78, 79, 48, 74, 80, 81, 52, 77, 82, 83, 56, 56, 57, 58, 59, 84, 85, 86, 87,
+          88, 89, 90, 91, 92, 93, 94, 95, 59, 66, 67, 68, 87, 96, 97, 98, 91, 99, 100, 101, 95, 102,
+          103, 104, 68, 75, 76, 77, 98, 105, 106, 107, 101, 108, 109, 110, 104, 111, 112, 113, 77,
+          82, 83, 56, 107, 114, 115, 84, 110, 116, 117, 88, 113, 118, 119, 92, 120, 121, 122, 123,
+          124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 123, 136, 137, 120, 127, 138,
+          139, 124, 131, 140, 141, 128, 135, 142, 143, 132, 132, 133, 134, 135, 144, 145, 146, 147,
+          148, 149, 150, 151, 68, 152, 153, 154, 135, 142, 143, 132, 147, 155, 156, 144, 151, 157,
+          158, 148, 154, 159, 160, 68, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172,
+          173, 174, 175, 176, 164, 177, 178, 161, 168, 179, 180, 165, 172, 181, 182, 169, 176, 183,
+          184, 173, 173, 174, 175, 176, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196,
+          176, 183, 184, 173, 188, 197, 198, 185, 192, 199, 200, 189, 196, 201, 202, 193, 203, 203,
+          203, 203, 204, 205, 206, 207, 208, 208, 208, 208, 209, 210, 211, 212, 203, 203, 203, 203,
+          207, 213, 214, 215, 208, 208, 208, 208, 212, 216, 217, 218, 203, 203, 203, 203, 215, 219,
+          220, 221, 208, 208, 208, 208, 218, 222, 223, 224, 203, 203, 203, 203, 221, 225, 226, 204,
+          208, 208, 208, 208, 224, 227, 228, 209, 209, 210, 211, 212, 229, 230, 231, 232, 233, 234,
+          235, 236, 237, 238, 239, 240, 212, 216, 217, 218, 232, 241, 242, 243, 236, 244, 245, 246,
+          240, 247, 248, 249, 218, 222, 223, 224, 243, 250, 251, 252, 246, 253, 254, 255, 249, 256,
+          257, 258, 224, 227, 228, 209, 252, 259, 260, 229, 255, 261, 262, 233, 258, 263, 264, 237,
+          265, 265, 265, 265, 266, 267, 268, 269, 270, 271, 272, 273, 92, 119, 118, 113, 265, 265,
+          265, 265, 269, 274, 275, 276, 273, 277, 278, 279, 113, 112, 111, 104, 265, 265, 265, 265,
+          276, 280, 281, 282, 279, 283, 284, 285, 104, 103, 102, 95, 265, 265, 265, 265, 282, 286,
+          287, 266, 285, 288, 289, 270, 95, 94, 93, 92,
+        ];
+
+        // 辅助：创建包含交错属性 [px,py,pz, nx,ny,nz, u,v, tx,ty,tz] 的 Mesh 对象
+        function createMeshBuffers(verts, indices) {
+          const vao = gl.createVertexArray();
+          gl.bindVertexArray(vao);
+          const vbo = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+          const ibo = gl.createBuffer();
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(indices), gl.STATIC_DRAW);
+
+          const stride = 11 * 4;
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+          gl.enableVertexAttribArray(1);
+          gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+          gl.enableVertexAttribArray(2);
+          gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
+          gl.enableVertexAttribArray(3);
+          gl.vertexAttribPointer(3, 3, gl.FLOAT, false, stride, 32);
+          gl.bindVertexArray(null);
+          return { vao, count: indices.length };
+        }
+
+        function generateSphere(latSeg = 48, lonSeg = 64) {
+          const verts = [],
+            indices = [];
+          for (let i = 0; i <= latSeg; i++) {
+            const v = i / latSeg;
+            const theta = v * Math.PI;
+            const sinT = Math.sin(theta),
+              cosT = Math.cos(theta);
+            for (let j = 0; j <= lonSeg; j++) {
+              const u = j / lonSeg;
+              const phi = u * Math.PI * 2;
+              const sinP = Math.sin(phi),
+                cosP = Math.cos(phi);
+              const nx = sinT * cosP,
+                ny = cosT,
+                nz = sinT * sinP;
+              const tx = -sinP,
+                ty = 0,
+                tz = cosP; // ∂P/∂phi 归一化
+              verts.push(nx, ny, nz, nx, ny, nz, u * 2.0, v, tx, ty, tz);
+            }
+          }
+          for (let i = 0; i < latSeg; i++) {
+            for (let j = 0; j < lonSeg; j++) {
+              const a = i * (lonSeg + 1) + j;
+              const b = a + lonSeg + 1;
+              indices.push(a, b, a + 1, b, b + 1, a + 1);
+            }
+          }
+          return createMeshBuffers(verts, indices);
+        }
+
+        function generatePlane() {
+          const s = 1.15;
+          // 正面朝 +Z 的矩形平面，几何法线恒为 (0,0,1)，切线 T=(1,0,0)
+          const verts = [
+            -s,
+            -s,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            s,
+            -s,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            s,
+            s,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            1,
+            0,
+            0,
+            -s,
+            s,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            0,
+          ];
+          const indices = [0, 1, 2, 0, 2, 3];
+          return createMeshBuffers(verts, indices);
+        }
+
+        function generateTorusKnot(pSeg = 140, qSeg = 24) {
+          const verts = [],
+            indices = [];
+          const p = 2,
+            q = 3,
+            rTube = 0.24;
+          function knotPos(t) {
+            const r = 0.58 * (2.0 + Math.cos(q * t)) * 0.45;
+            return [r * Math.cos(p * t), 0.52 * Math.sin(q * t), r * Math.sin(p * t)];
+          }
+          for (let i = 0; i <= pSeg; i++) {
+            const u = i / pSeg;
+            const t = u * Math.PI * 2;
+            const P0 = knotPos(t);
+            const P1 = knotPos(t + 0.002);
+            let Tx = P1[0] - P0[0],
+              Ty = P1[1] - P0[1],
+              Tz = P1[2] - P0[2];
+            let tl = Math.hypot(Tx, Ty, Tz) || 1;
+            Tx /= tl;
+            Ty /= tl;
+            Tz /= tl;
+            // 构造法架
+            let Bx = -Tz,
+              By = 0,
+              Bz = Tx;
+            let bl = Math.hypot(Bx, By, Bz) || 1;
+            if (bl < 1e-4) {
+              Bx = 1;
+              By = 0;
+              Bz = 0;
+              bl = 1;
+            }
+            Bx /= bl;
+            By /= bl;
+            Bz /= bl;
+            const Nx = Ty * Bz - Tz * By,
+              Ny = Tz * Bx - Tx * Bz,
+              Nz = Tx * By - Ty * Bx;
+
+            for (let j = 0; j <= qSeg; j++) {
+              const v = j / qSeg;
+              const phi = v * Math.PI * 2;
+              const cp = Math.cos(phi),
+                sp = Math.sin(phi);
+              const nx = Nx * cp + Bx * sp;
+              const ny = Ny * cp + By * sp;
+              const nz = Nz * cp + Bz * sp;
+              verts.push(
+                P0[0] + rTube * nx,
+                P0[1] + rTube * ny,
+                P0[2] + rTube * nz,
+                nx,
+                ny,
+                nz,
+                u * 6.0,
+                v,
+                Tx,
+                Ty,
+                Tz,
+              );
+            }
+          }
+          for (let i = 0; i < pSeg; i++) {
+            for (let j = 0; j < qSeg; j++) {
+              const a = i * (qSeg + 1) + j;
+              const b = a + qSeg + 1;
+              indices.push(a, b, a + 1, b, b + 1, a + 1);
+            }
+          }
+          return createMeshBuffers(verts, indices);
+        }
+
+        function generateTeapot(segments = 6) {
+          function bernstein(t) {
+            const it = 1.0 - t,
+              it2 = it * it,
+              it3 = it2 * it,
+              t2 = t * t,
+              t3 = t2 * t;
+            return [
+              [it3, 3.0 * t * it2, 3.0 * t2 * it, t3],
+              [-3.0 * it2, 3.0 * it2 - 6.0 * t * it, 6.0 * t * it - 3.0 * t2, 3.0 * t2],
+            ];
+          }
+          const verts = [],
+            indices = [];
+          const scale = 0.42,
+            maxH2 = 1.575;
+          let vOffset = 0;
+
+          for (let surf = 0; surf < 32; surf++) {
+            const cp = [];
+            for (let r = 0; r < 4; r++) {
+              const row = [];
+              for (let c = 0; c < 4; c++) {
+                const idx = TEAPOT_PATCHES[surf * 16 + r * 4 + c];
+                row.push([
+                  TEAPOT_VERTICES[idx * 3],
+                  TEAPOT_VERTICES[idx * 3 + 1],
+                  TEAPOT_VERTICES[idx * 3 + 2],
+                ]);
+              }
+              cp.push(row);
+            }
+            const nPts = segments + 1;
+            for (let sstep = 0; sstep <= segments; sstep++) {
+              const s = sstep / segments;
+              const [bs, dbs] = bernstein(s);
+              for (let tstep = 0; tstep <= segments; tstep++) {
+                const t = tstep / segments;
+                const [bt, dbt] = bernstein(t);
+                let px = 0,
+                  py = 0,
+                  pz = 0;
+                let sdir = [0, 0, 0],
+                  tdir = [0, 0, 0];
+                for (let r = 0; r < 4; r++) {
+                  for (let c = 0; c < 4; c++) {
+                    const pt = cp[r][c],
+                      w = bs[r] * bt[c];
+                    px += pt[0] * w;
+                    py += pt[1] * w;
+                    pz += pt[2] * w;
+                    const ws = dbs[r] * bt[c],
+                      wt = bs[r] * dbt[c];
+                    sdir[0] += pt[0] * ws;
+                    sdir[1] += pt[1] * ws;
+                    sdir[2] += pt[2] * ws;
+                    tdir[0] += pt[0] * wt;
+                    tdir[1] += pt[1] * wt;
+                    tdir[2] += pt[2] * wt;
+                  }
+                }
+                // 映射坐标系: (x, z - maxH2, y)
+                let nx = tdir[1] * sdir[2] - tdir[2] * sdir[1];
+                let ny = tdir[2] * sdir[0] - tdir[0] * sdir[2];
+                let nz = tdir[0] * sdir[1] - tdir[1] * sdir[0];
+                let nlen = Math.hypot(nx, ny, nz);
+                let outN =
+                  nlen < 1e-6 ? [0, pz > maxH2 ? 1 : -1, 0] : [nx / nlen, nz / nlen, ny / nlen];
+                let tx = sdir[0],
+                  ty = sdir[2],
+                  tz = sdir[1];
+                let tlen = Math.hypot(tx, ty, tz);
+                if (tlen < 1e-6) {
+                  tx = 1;
+                  ty = 0;
+                  tz = 0;
+                } else {
+                  tx /= tlen;
+                  ty /= tlen;
+                  tz /= tlen;
+                }
+                verts.push(
+                  px * scale,
+                  (pz - maxH2) * scale,
+                  py * scale,
+                  outN[0],
+                  outN[1],
+                  outN[2],
+                  s,
+                  t,
+                  tx,
+                  ty,
+                  tz,
+                );
+              }
+            }
+            for (let i = 0; i < segments; i++) {
+              for (let j = 0; j < segments; j++) {
+                const a = vOffset + i * nPts + j;
+                const b = a + nPts;
+                indices.push(a, a + 1, b + 1, a, b + 1, b);
+              }
+            }
+            vOffset += nPts * nPts;
+          }
+          return createMeshBuffers(verts, indices);
+        }
+
+        const meshes = {
+          sphere: generateSphere(),
+          teapot: generateTeapot(6),
+          torusKnot: generateTorusKnot(),
+          plane: generatePlane(),
+        };
+
+        // ============================================================
+        // 3. 程序生成 6 面 CubeMap（户外晴空 / 室内展厅 / 方向调试盒）
+        // ============================================================
+        const faceTargets = [
+          gl.TEXTURE_CUBE_MAP_POSITIVE_X,
+          gl.TEXTURE_CUBE_MAP_NEGATIVE_X,
+          gl.TEXTURE_CUBE_MAP_POSITIVE_Y,
+          gl.TEXTURE_CUBE_MAP_NEGATIVE_Y,
+          gl.TEXTURE_CUBE_MAP_POSITIVE_Z,
+          gl.TEXTURE_CUBE_MAP_NEGATIVE_Z,
+        ];
+        const faceNames = [
+          '+X (右面)',
+          '-X (左面)',
+          '+Y (顶面)',
+          '-Y (底面)',
+          '+Z (正面)',
+          '-Z (背面)',
+        ];
+
+        function buildCubeMap(style) {
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_CUBE_MAP, tex);
+          const size = 256;
+          const c2d = document.createElement('canvas');
+          c2d.width = size;
+          c2d.height = size;
+          const ctx = c2d.getContext('2d');
+
+          if (style === 'debug') {
+            const cols = ['#E11D48', '#0284C7', '#16A34A', '#D97706', '#7C3AED', '#0D9488'];
+            const labels = ['+X', '-X', '+Y', '-Y', '+Z', '-Z'];
+            for (let f = 0; f < 6; f++) {
+              ctx.fillStyle = cols[f];
+              ctx.fillRect(0, 0, size, size);
+              ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+              ctx.lineWidth = 8;
+              ctx.strokeRect(4, 4, size - 8, size - 8);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = 'bold 84px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(labels[f], size / 2, size / 2);
+              gl.texImage2D(faceTargets[f], 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c2d);
+            }
+          } else {
+            // 像素级方向球面投影生成真实感晴空或展厅
+            const img = ctx.createImageData(size, size);
+            const d = img.data;
+            for (let f = 0; f < 6; f++) {
+              for (let py = 0; py < size; py++) {
+                const v = 1.0 - (2.0 * (py + 0.5)) / size;
+                for (let px = 0; px < size; px++) {
+                  const u = (2.0 * (px + 0.5)) / size - 1.0;
+                  let dx, dy, dz;
+                  if (f === 0) {
+                    dx = 1;
+                    dy = v;
+                    dz = -u;
+                  } else if (f === 1) {
+                    dx = -1;
+                    dy = v;
+                    dz = u;
+                  } else if (f === 2) {
+                    dx = u;
+                    dy = 1;
+                    dz = -v;
+                  } else if (f === 3) {
+                    dx = u;
+                    dy = -1;
+                    dz = v;
+                  } else if (f === 4) {
+                    dx = u;
+                    dy = v;
+                    dz = 1;
+                  } else {
+                    dx = -u;
+                    dy = v;
+                    dz = -1;
+                  }
+                  const len = Math.hypot(dx, dy, dz);
+                  dx /= len;
+                  dy /= len;
+                  dz /= len;
+
+                  let r, g, b;
+                  if (style === 'sky') {
+                    if (dy >= 0) {
+                      const t = Math.pow(dy, 0.55);
+                      r = 190 * (1 - t) + 56 * t;
+                      g = 225 * (1 - t) + 142 * t;
+                      b = 248 * (1 - t) + 225 * t;
+                      // 太阳高光
+                      const sunDot = Math.max(0, dx * 0.55 + dy * 0.65 + dz * 0.52);
+                      const sun = Math.pow(sunDot, 48) * 1.2 + Math.pow(sunDot, 6) * 0.25;
+                      r += 255 * sun;
+                      g += 235 * sun;
+                      b += 170 * sun;
+                      // 轻微云朵波纹
+                      const cloud =
+                        Math.max(0, Math.sin(dx * 7 + dz * 5) * Math.cos(dz * 8 - dx * 4)) *
+                        (1 - dy) *
+                        0.35;
+                      r += 255 * cloud;
+                      g += 255 * cloud;
+                      b += 255 * cloud;
+                    } else {
+                      const gT = Math.min(1, -dy * 2.5);
+                      r = 160 * (1 - gT) + 75 * gT;
+                      g = 178 * (1 - gT) + 98 * gT;
+                      b = 152 * (1 - gT) + 68 * gT;
+                    }
+                  } else {
+                    // Studio 室内展厅（深蓝灰空间 + 明亮矩形灯箱）
+                    const grid =
+                      Math.abs(Math.sin(dx * 6)) > 0.96 || Math.abs(Math.sin(dz * 6)) > 0.96
+                        ? 1
+                        : 0;
+                    r = 28 + grid * 18;
+                    g = 42 + grid * 24;
+                    b = 64 + grid * 30;
+                    if (dy > 0.72 && Math.abs(dx) < 0.45 && Math.abs(dz) < 0.45) {
+                      r = 255;
+                      g = 248;
+                      b = 235; // 顶部大柔光箱
+                    } else if (Math.abs(dy) < 0.25 && dx > 0.75) {
+                      r = 250;
+                      g = 190;
+                      b = 110; // 侧边暖色灯带
+                    } else if (Math.abs(dy) < 0.25 && dx < -0.75) {
+                      r = 110;
+                      g = 215;
+                      b = 245; // 另侧青蓝灯带
+                    }
+                  }
+                  const idx = (py * size + px) * 4;
+                  d[idx] = Math.min(255, Math.max(0, r));
+                  d[idx + 1] = Math.min(255, Math.max(0, g));
+                  d[idx + 2] = Math.min(255, Math.max(0, b));
+                  d[idx + 3] = 255;
+                }
+              }
+              ctx.putImageData(img, 0, 0);
+              gl.texImage2D(faceTargets[f], 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c2d);
+            }
+          }
+          gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+          gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+          return tex;
+        }
+
+        const cubeMaps = {
+          sky: buildCubeMap('sky'),
+          studio: buildCubeMap('studio'),
+          debug: buildCubeMap('debug'),
+        };
+
+        // ============================================================
+        // 4. 程序生成高真实感 颜色 + 法线纹理（红砖墙 / 鹅卵石 / 橘皮）
+        // ============================================================
+        function buildBumpPair(kind) {
+          const size = 256;
+          const height = new Float32Array(size * size);
+          const color = new Uint8Array(size * size * 4);
+
+          function hash(x, y) {
+            const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+            return s - Math.floor(s);
+          }
+
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              const u = x / size,
+                v = y / size;
+              const idx = y * size + x;
+              let h = 0.5,
+                r = 180,
+                g = 180,
+                b = 180;
+
+              if (kind === 'brick') {
+                const rows = 6,
+                  cols = 3;
+                const ry = v * rows;
+                const rowIdx = Math.floor(ry);
+                const fy = ry - rowIdx;
+                const rx = (u + ((rowIdx % 2) * 0.5) / cols) * cols;
+                const colIdx = Math.floor(rx);
+                const fx = rx - colIdx;
+
+                const mortarX = Math.min(fx, 1 - fx) * (size / cols);
+                const mortarY = Math.min(fy, 1 - fy) * (size / rows);
+                const edge = Math.min(mortarX, mortarY);
+                const noise = hash(x, y) * 0.08 + Math.sin(u * 40 + v * 25) * 0.03;
+
+                if (edge < 4.5) {
+                  h = 0.1 + noise * 0.3;
+                  r = 205;
+                  g = 200;
+                  b = 192; // 灰白砂浆缝
+                } else {
+                  const bevel = Math.min(1.0, (edge - 4.5) / 6.0);
+                  h = 0.25 + 0.65 * bevel + noise;
+                  const tint = hash(colIdx, rowIdx) * 32 - 16;
+                  r = 172 + tint + noise * 40;
+                  g = 76 + tint * 0.4 + noise * 25;
+                  b = 58 + tint * 0.3 + noise * 20;
+                }
+              } else if (kind === 'stone') {
+                // Voronoi 鹅卵石
+                const cells = 5;
+                const gx = u * cells,
+                  gy = v * cells;
+                const ix = Math.floor(gx),
+                  iy = Math.floor(gy);
+                let minD = 99;
+                let bestSeed = 0;
+                for (let oy = -1; oy <= 1; oy++) {
+                  for (let ox = -1; ox <= 1; ox++) {
+                    const cx = (ix + ox + cells) % cells;
+                    const cy = (iy + oy + cells) % cells;
+                    const px = ix + ox + 0.2 + 0.6 * hash(cx, cy);
+                    const py = iy + oy + 0.2 + 0.6 * hash(cx + 17, cy + 31);
+                    const d = Math.hypot(gx - px, gy - py);
+                    if (d < minD) {
+                      minD = d;
+                      bestSeed = hash(cx + 5, cy + 9);
+                    }
+                  }
+                }
+                const dome = Math.max(0, 1.0 - (minD / 0.55) ** 2);
+                h = 0.1 + 0.85 * Math.sqrt(dome) + hash(x, y) * 0.05;
+                const baseTone = 105 + bestSeed * 55;
+                if (dome < 0.08) {
+                  r = 72;
+                  g = 75;
+                  b = 80;
+                } else {
+                  r = baseTone + 10;
+                  g = baseTone + 5;
+                  b = baseTone - 5;
+                }
+              } else {
+                // 橘皮高频凹坑
+                const p1 = Math.sin(u * Math.PI * 24) * Math.sin(v * Math.PI * 24);
+                const p2 = Math.cos(u * Math.PI * 36 + 1.2) * Math.cos(v * Math.PI * 36 - 0.8);
+                const dimple = Math.max(0, 0.5 + 0.35 * p1 + 0.2 * p2);
+                h = dimple + hash(x, y) * 0.04;
+                r = 238;
+                g = 148 + dimple * 25;
+                b = 32;
+              }
+              height[idx] = h;
+              color[idx * 4] = Math.min(255, Math.max(0, r));
+              color[idx * 4 + 1] = Math.min(255, Math.max(0, g));
+              color[idx * 4 + 2] = Math.min(255, Math.max(0, b));
+              color[idx * 4 + 3] = 255;
+            }
+          }
+
+          // 由高度场差分生成切线空间法线贴图 RGB
+          const normalData = new Uint8Array(size * size * 4);
+          const strength = 5.5;
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              const xl = (x - 1 + size) % size,
+                xr = (x + 1) % size;
+              const yu = (y - 1 + size) % size,
+                yd = (y + 1) % size;
+              const dhdx = (height[y * size + xr] - height[y * size + xl]) * strength;
+              const dhdy = (height[yd * size + x] - height[yu * size + x]) * strength;
+              let nx = -dhdx,
+                ny = -dhdy,
+                nz = 1.0;
+              const len = Math.hypot(nx, ny, nz);
+              nx /= len;
+              ny /= len;
+              nz /= len;
+              const idx = (y * size + x) * 4;
+              normalData[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+              normalData[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+              normalData[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+              normalData[idx + 3] = 255;
+            }
+          }
+
+          function upload2D(buf) {
+            const t = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+            return t;
+          }
+          return { colorTex: upload2D(color), normalTex: upload2D(normalData) };
+        }
+
+        const bumpPairs = {
+          brick: buildBumpPair('brick'),
+          stone: buildBumpPair('stone'),
+          orange: buildBumpPair('orange'),
+        };
+
+        // ============================================================
+        // 5. 编译 WebGL2 着色器程序（Skybox / EnvMap / BumpMap）
+        // ============================================================
+        function compileProgram(vsSrc, fsSrc) {
+          function sh(type, src) {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+            return s;
+          }
+          const p = gl.createProgram();
+          gl.attachShader(p, sh(gl.VERTEX_SHADER, vsSrc));
+          gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fsSrc));
+          gl.linkProgram(p);
+          return p;
+        }
+
+        // 5.1 天空盒着色器（全屏三角形反推世界视线方向）
+        const skyProg = compileProgram(
+          `#version 300 es
+        const vec2 pos[3] = vec2[](vec2(-1,-1), vec2(3,-1), vec2(-1,3));
+        out vec2 vNDC;
+        void main() { vNDC = pos[gl_VertexID]; gl_Position = vec4(vNDC, 0.9999, 1.0); }`,
+          `#version 300 es
+        precision highp float;
+        in vec2 vNDC;
+        uniform mat4 uInvVP;
+        uniform samplerCube uEnv;
+        out vec4 fragColor;
+        void main() {
+          vec4 farPt = uInvVP * vec4(vNDC, 1.0, 1.0);
+          vec3 dir = normalize(farPt.xyz / farPt.w);
+          fragColor = texture(uEnv, dir);
+        }`,
+        );
+        const skyVAO = gl.createVertexArray();
+
+        // 5.2 主物体通用着色器（支持模式 A 环境反射 与 模式 B 凹凸/法线映射）
+        const objVS = `#version 300 es
+        layout(location = 0) in vec3 aPos;
+        layout(location = 1) in vec3 aNormal;
+        layout(location = 2) in vec2 aUV;
+        layout(location = 3) in vec3 aTangent;
+
+        uniform mat4 uMVP;
+        uniform float uUVTile;
+
+        out vec3 vWorldPos;
+        out vec3 vNormal;
+        out vec3 vTangent;
+        out vec2 vUV;
+
+        void main() {
+          gl_Position = uMVP * vec4(aPos, 1.0);
+          vWorldPos = aPos;
+          vNormal = aNormal;
+          vTangent = aTangent;
+          vUV = aUV * uUVTile;
+        }`;
+
+        const objFS = `#version 300 es
+        precision highp float;
+        in vec3 vWorldPos;
+        in vec3 vNormal;
+        in vec3 vTangent;
+        in vec2 vUV;
+
+        uniform int uMode;          // 0 = 环境反射, 1 = 凹凸/法线
+        uniform vec3 uEyePos;
+        uniform samplerCube uEnvMap;
+        uniform float uReflectivity;
+
+        uniform sampler2D uColorMap;
+        uniform sampler2D uNormalMap;
+        uniform int uBumpEnabled;
+        uniform float uBumpScale;
+        uniform vec3 uLightPos;
+        uniform int uViewMode;      // 0 = 光照结果, 1 = 蓝紫法线图, 2 = 世界法线
+
+        out vec4 fragColor;
+
+        void main() {
+          vec3 N = normalize(vNormal);
+          vec3 V = normalize(uEyePos - vWorldPos);
+
+          if (uMode == 0) {
+            vec3 R = reflect(-V, N);
+            vec3 envCol = texture(uEnvMap, R).rgb;
+            vec3 baseMetal = vec3(0.14, 0.22, 0.30);
+            float diff = max(dot(N, normalize(vec3(2.0, 3.0, 2.5))), 0.0);
+            vec3 shaded = baseMetal * (0.35 + 0.65 * diff);
+            vec3 col = mix(shaded, envCol, uReflectivity);
+            fragColor = vec4(col, 1.0);
+          } else {
+            // 构造正交 TBN 矩阵
+            vec3 T = normalize(vTangent - dot(vTangent, N) * N);
+            vec3 B = cross(N, T);
+            mat3 TBN = mat3(T, B, N);
+
+            vec3 rawNormRGB = texture(uNormalMap, vUV).rgb;
+            vec3 nT = rawNormRGB * 2.0 - 1.0;
+            nT.xy *= uBumpScale;
+            nT = normalize(nT);
+
+            vec3 N_final = (uBumpEnabled == 1) ? normalize(TBN * nT) : N;
+
+            if (uViewMode == 1) {
+              fragColor = vec4(rawNormRGB, 1.0);
+              return;
+            } else if (uViewMode == 2) {
+              fragColor = vec4(N_final * 0.5 + 0.5, 1.0);
+              return;
+            }
+
+            vec3 base = texture(uColorMap, vUV).rgb;
+            vec3 L = normalize(uLightPos - vWorldPos);
+            vec3 H = normalize(L + V);
+            float diff = max(dot(N_final, L), 0.0);
+            float spec = pow(max(dot(N_final, H), 0.0), 36.0) * 0.28;
+            vec3 lit = base * (0.22 + 0.85 * diff) + vec3(spec);
+            fragColor = vec4(lit, 1.0);
+          }
+        }`;
+
+        const objProg = compileProgram(objVS, objFS);
+        const locs = {
+          uMVP: gl.getUniformLocation(objProg, 'uMVP'),
+          uUVTile: gl.getUniformLocation(objProg, 'uUVTile'),
+          uMode: gl.getUniformLocation(objProg, 'uMode'),
+          uEyePos: gl.getUniformLocation(objProg, 'uEyePos'),
+          uEnvMap: gl.getUniformLocation(objProg, 'uEnvMap'),
+          uReflectivity: gl.getUniformLocation(objProg, 'uReflectivity'),
+          uColorMap: gl.getUniformLocation(objProg, 'uColorMap'),
+          uNormalMap: gl.getUniformLocation(objProg, 'uNormalMap'),
+          uBumpEnabled: gl.getUniformLocation(objProg, 'uBumpEnabled'),
+          uBumpScale: gl.getUniformLocation(objProg, 'uBumpScale'),
+          uLightPos: gl.getUniformLocation(objProg, 'uLightPos'),
+          uViewMode: gl.getUniformLocation(objProg, 'uViewMode'),
+        };
+
+        // ============================================================
+        // 6. 交互状态与 UI 联动
+        // ============================================================
+        const state = {
+          mode: 'env', // 'env' | 'bump'
+          model: 'sphere',
+          envTex: 'sky',
+          reflectivity: 0.92,
+          showSkybox: true,
+          bumpTex: 'brick',
+          bumpEnabled: true,
+          bumpScale: 1.2,
+          uvTile: 2.0,
+          lightAngle: 42,
+          lightOrbit: false,
+          viewMode: 'lit',
+          yaw: 0.5,
+          pitch: 0.25,
+          dist: 3.1,
+        };
+
+        const el = {
+          modeBtns: document.querySelectorAll('.mode-btn'),
+          selModel: document.getElementById('sel-model'),
+          selEnvTex: document.getElementById('sel-env-tex'),
+          selBumpTex: document.getElementById('sel-bump-tex'),
+          rowEnvTex: document.getElementById('row-env-tex'),
+          rowBumpTex: document.getElementById('row-bump-tex'),
+          groupEnv: document.getElementById('group-env-ctrl'),
+          groupBump: document.getElementById('group-bump-ctrl'),
+          rngReflect: document.getElementById('rng-reflect'),
+          valReflect: document.getElementById('val-reflect'),
+          btnSkybox: document.getElementById('btn-skybox'),
+          btnBumpEnable: document.getElementById('btn-bump-enable'),
+          rngBumpScale: document.getElementById('rng-bump-scale'),
+          valBumpScale: document.getElementById('val-bump-scale'),
+          rngUVTile: document.getElementById('rng-uv-tile'),
+          valUVTile: document.getElementById('val-uv-tile'),
+          rngLightAng: document.getElementById('rng-light-ang'),
+          valLightAng: document.getElementById('val-light-ang'),
+          btnLightOrbit: document.getElementById('btn-light-orbit'),
+          selViewMode: document.getElementById('sel-view-mode'),
+          sceneBadge: document.getElementById('scene-badge'),
+          meshBadge: document.getElementById('mesh-badge'),
+          explainTitle: document.getElementById('explain-title'),
+          explainText: document.getElementById('explain-text'),
+          vectorReadout: document.getElementById('vector-readout'),
+          codeBox: document.getElementById('code-box'),
+        };
+
+        function updateUI() {
+          const isEnv = state.mode === 'env';
+          el.modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === state.mode));
+          el.rowEnvTex.classList.toggle('hidden', !isEnv);
+          el.groupEnv.classList.toggle('hidden', !isEnv);
+          el.rowBumpTex.classList.toggle('hidden', isEnv);
+          el.groupBump.classList.toggle('hidden', isEnv);
+
+          el.valReflect.textContent = state.reflectivity.toFixed(2);
+          el.btnSkybox.textContent = state.showSkybox ? '已开启' : '已关闭';
+          el.btnSkybox.classList.toggle('on', state.showSkybox);
+
+          el.btnBumpEnable.textContent = state.bumpEnabled ? '已开启' : '已关闭';
+          el.btnBumpEnable.classList.toggle('on', state.bumpEnabled);
+          el.valBumpScale.textContent = state.bumpScale.toFixed(2);
+          el.valUVTile.textContent = state.uvTile.toFixed(1) + '×';
+          el.valLightAng.textContent = Math.round(state.lightAngle) + '°';
+          el.btnLightOrbit.textContent = state.lightOrbit ? '环绕中' : '已暂停';
+          el.btnLightOrbit.classList.toggle('on', state.lightOrbit);
+
+          const tris = Math.round(meshes[state.model].count / 3);
+          const modelNames = {
+            sphere: 'Sphere 球体',
+            teapot: 'Utah Teapot 茶壶',
+            torusKnot: 'Torus Knot 环面结',
+            plane: 'Plane 平面',
+          };
+          el.meshBadge.textContent = `${modelNames[state.model]} · ${tris} 三角形`;
+
+          if (isEnv) {
+            el.sceneBadge.textContent = '场景 A · 环境反射（samplerCube）';
+            el.explainTitle.textContent = '原理要点：三维反射方向 R 替代静态 UV 查询';
+            el.explainText.textContent =
+              '环境映射不求光线与场景交点，而是在片元阶段由法线 N 与视线 V 算出反射方向 R = reflect(-V, N)，由 GPU 硬件根据主轴选定 Cubemap 的对应面并采样颜色。';
+            el.codeBox.innerHTML = `<span class="c-cm">// 环境映射片元核心</span>
+vec3 N = <span class="c-fn">normalize</span>(vNormal);
+vec3 V = <span class="c-fn">normalize</span>(uEyePos - vWorldPos);
+vec3 R = <span class="c-fn">reflect</span>(-V, N);
+vec3 envCol = <span class="c-fn">texture</span>(uEnvMap, R).rgb;
+fragColor = vec4(<span class="c-fn">mix</span>(base, envCol, ${state.reflectivity.toFixed(2)}), 1.0);`;
+          } else {
+            el.sceneBadge.textContent = '场景 B · 凹凸 / 法线映射（TBN 变换）';
+            el.explainTitle.textContent = '原理要点：法线扰动只改变光照，不改变真实几何轮廓';
+            el.explainText.textContent =
+              '拖拽旋转到模型侧面边缘观察：即使砖缝/石块看起来凹凸立体，几何外轮廓仍保持平滑！调节“凹凸强度”可实时缩放切线空间偏转幅度。';
+            el.codeBox.innerHTML = `<span class="c-cm">// TBN 空间转换与法线扰动</span>
+mat3 TBN = mat3(T, B, N);
+vec3 nT = <span class="c-fn">texture</span>(uNormalMap, vUV).rgb * 2.0 - 1.0;
+nT.xy *= ${state.bumpScale.toFixed(2)};
+vec3 N_new = <span class="c-fn">normalize</span>(TBN * <span class="c-fn">normalize</span>(nT));
+float diff = <span class="c-fn">max</span>(<span class="c-fn">dot</span>(N_new, L), 0.0);`;
+          }
+        }
+
+        el.modeBtns.forEach((btn) =>
+          btn.addEventListener('click', () => {
+            state.mode = btn.dataset.mode;
+            if (state.mode === 'bump' && state.model === 'sphere') {
+              state.model = 'plane';
+              el.selModel.value = 'plane';
+              state.yaw = 0.25;
+              state.pitch = 0.15;
+            } else if (state.mode === 'env' && state.model === 'plane') {
+              state.model = 'sphere';
+              el.selModel.value = 'sphere';
+            }
+            updateUI();
+          }),
+        );
+
+        el.selModel.addEventListener('change', (e) => {
+          state.model = e.target.value;
+          updateUI();
+        });
+        el.selEnvTex.addEventListener('change', (e) => {
+          state.envTex = e.target.value;
+          updateUI();
+        });
+        el.selBumpTex.addEventListener('change', (e) => {
+          state.bumpTex = e.target.value;
+          updateUI();
+        });
+        el.rngReflect.addEventListener('input', (e) => {
+          state.reflectivity = parseFloat(e.target.value);
+          updateUI();
+        });
+        el.btnSkybox.addEventListener('click', () => {
+          state.showSkybox = !state.showSkybox;
+          updateUI();
+        });
+        el.btnBumpEnable.addEventListener('click', () => {
+          state.bumpEnabled = !state.bumpEnabled;
+          updateUI();
+        });
+        el.rngBumpScale.addEventListener('input', (e) => {
+          state.bumpScale = parseFloat(e.target.value);
+          updateUI();
+        });
+        el.rngUVTile.addEventListener('input', (e) => {
+          state.uvTile = parseFloat(e.target.value);
+          updateUI();
+        });
+        el.rngLightAng.addEventListener('input', (e) => {
+          state.lightAngle = parseFloat(e.target.value);
+          updateUI();
+        });
+        el.btnLightOrbit.addEventListener('click', () => {
+          state.lightOrbit = !state.lightOrbit;
+          updateUI();
+        });
+        el.selViewMode.addEventListener('change', (e) => {
+          state.viewMode = e.target.value;
+          updateUI();
+        });
+
+        // 鼠标/触摸旋转与缩放
+        let dragging = false,
+          lx = 0,
+          ly = 0;
+        canvas.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          lx = e.clientX;
+          ly = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          state.yaw += (e.clientX - lx) * 0.008;
+          state.pitch = Math.max(-1.35, Math.min(1.35, state.pitch + (e.clientY - ly) * 0.008));
+          lx = e.clientX;
+          ly = e.clientY;
+        });
+        canvas.addEventListener('pointerup', () => (dragging = false));
+        canvas.addEventListener('pointercancel', () => (dragging = false));
+        canvas.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            state.dist = Math.max(1.5, Math.min(6.0, state.dist + e.deltaY * 0.003));
+          },
+          { passive: false },
+        );
+
+        // ============================================================
+        // 7. 渲染循环与实时向量计算展示
+        // ============================================================
+        function updateVectorReadout(eye, lightPos) {
+          if (state.mode === 'env') {
+            // 取正面中心代表点法线 N ≈ normalize(eye) 的前方偏移采样演示
+            let nx = Math.sin(state.yaw) * 0.35,
+              ny = 0.35 + Math.sin(state.pitch) * 0.3,
+              nz = Math.cos(state.yaw) * 0.85;
+            const nl = Math.hypot(nx, ny, nz) || 1;
+            nx /= nl;
+            ny /= nl;
+            nz /= nl;
+            let vx = eye[0],
+              vy = eye[1],
+              vz = eye[2];
+            const vl = Math.hypot(vx, vy, vz) || 1;
+            vx /= vl;
+            vy /= vl;
+            vz /= vl;
+            const ndotv = nx * vx + ny * vy + nz * vz;
+            let rx = 2 * ndotv * nx - vx,
+              ry = 2 * ndotv * ny - vy,
+              rz = 2 * ndotv * nz - vz;
+            const rl = Math.hypot(rx, ry, rz) || 1;
+            rx /= rl;
+            ry /= rl;
+            rz /= rl;
+
+            const ax = Math.abs(rx),
+              ay = Math.abs(ry),
+              az = Math.abs(rz);
+            let faceIdx, sc, tc, ma;
+            if (ax >= ay && ax >= az) {
+              ma = ax;
+              if (rx > 0) {
+                faceIdx = 0;
+                sc = -rz;
+                tc = -ry;
+              } else {
+                faceIdx = 1;
+                sc = rz;
+                tc = -ry;
+              }
+            } else if (ay >= ax && ay >= az) {
+              ma = ay;
+              if (ry > 0) {
+                faceIdx = 2;
+                sc = rx;
+                tc = rz;
+              } else {
+                faceIdx = 3;
+                sc = rx;
+                tc = -rz;
+              }
+            } else {
+              ma = az;
+              if (rz > 0) {
+                faceIdx = 4;
+                sc = rx;
+                tc = -ry;
+              } else {
+                faceIdx = 5;
+                sc = -rx;
+                tc = -ry;
+              }
+            }
+            const u = 0.5 * (sc / ma + 1.0),
+              v = 0.5 * (tc / ma + 1.0);
+            el.vectorReadout.innerHTML =
+              `N = (${nx.toFixed(2)}, ${ny.toFixed(2)}, ${nz.toFixed(2)}) | V = (${vx.toFixed(2)}, ${vy.toFixed(2)}, ${vz.toFixed(2)})<br>` +
+              `R = (${rx.toFixed(2)}, ${ry.toFixed(2)}, ${rz.toFixed(2)})<br>` +
+              `命中立方体面: <strong>${faceNames[faceIdx]}</strong> | 采样 (u,v) = (${u.toFixed(2)}, ${v.toFixed(2)})`;
+          } else {
+            const ll = Math.hypot(lightPos[0], lightPos[1], lightPos[2]) || 1;
+            el.vectorReadout.innerHTML =
+              `光源位置 L = (${(lightPos[0] / ll).toFixed(2)}, ${(lightPos[1] / ll).toFixed(2)}, ${(lightPos[2] / ll).toFixed(2)})<br>` +
+              `凹凸开关: <strong>${state.bumpEnabled ? '开启 (TBN·N_tan)' : '关闭 (几何法线 N)'}</strong> | 强度: ${state.bumpScale.toFixed(2)}<br>` +
+              `UV 平铺: ${state.uvTile.toFixed(1)}× | 视图: ${el.selViewMode.options[el.selViewMode.selectedIndex].text.split('（')[0]}`;
+          }
+        }
+
+        let lastTime = 0;
+        function render(now) {
+          const dt = Math.min(0.05, (now - lastTime) * 0.001 || 0);
+          lastTime = now;
+          if (state.mode === 'bump' && state.lightOrbit) {
+            state.lightAngle = (state.lightAngle + dt * 55) % 360;
+            el.rngLightAng.value = Math.round(state.lightAngle);
+            el.valLightAng.textContent = Math.round(state.lightAngle) + '°';
+          }
+
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const rect = canvas.getBoundingClientRect();
+          const w = Math.max(2, Math.floor(rect.width * dpr));
+          const h = Math.max(2, Math.floor(rect.height * dpr));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+
+          gl.viewport(0, 0, w, h);
+          gl.clearColor(0.95, 0.97, 0.99, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.enable(gl.DEPTH_TEST);
+
+          const eye = [
+            state.dist * Math.cos(state.pitch) * Math.sin(state.yaw),
+            state.dist * Math.sin(state.pitch),
+            state.dist * Math.cos(state.pitch) * Math.cos(state.yaw),
+          ];
+          const proj = perspective((45 * Math.PI) / 180, w / h, 0.05, 50.0);
+          const view = lookAt(eye, [0, 0, 0], [0, 1, 0]);
+          const vp = multiplyMat4(proj, view);
+
+          // 若模式 A 开启天空盒，先绘制无穷远背景（只取视图旋转部分）
+          if (state.mode === 'env' && state.showSkybox) {
+            const rotView = new Float32Array(view);
+            rotView[12] = 0;
+            rotView[13] = 0;
+            rotView[14] = 0;
+            const invVP = invertMat4(multiplyMat4(proj, rotView));
+            if (invVP) {
+              gl.depthMask(false);
+              gl.useProgram(skyProg);
+              gl.bindVertexArray(skyVAO);
+              gl.uniformMatrix4fv(gl.getUniformLocation(skyProg, 'uInvVP'), false, invVP);
+              gl.activeTexture(gl.TEXTURE0);
+              gl.bindTexture(gl.TEXTURE_CUBE_MAP, cubeMaps[state.envTex]);
+              gl.uniform1i(gl.getUniformLocation(skyProg, 'uEnv'), 0);
+              gl.drawArrays(gl.TRIANGLES, 0, 3);
+              gl.depthMask(true);
+            }
+          }
+
+          const lightRad = (state.lightAngle * Math.PI) / 180;
+          const lightPos = [2.4 * Math.cos(lightRad), 1.3, 2.4 * Math.sin(lightRad)];
+
+          gl.useProgram(objProg);
+          const mesh = meshes[state.model];
+          gl.bindVertexArray(mesh.vao);
+
+          gl.uniformMatrix4fv(locs.uMVP, false, vp);
+          gl.uniform1f(locs.uUVTile, state.mode === 'env' ? 1.0 : state.uvTile);
+          gl.uniform1i(locs.uMode, state.mode === 'env' ? 0 : 1);
+          gl.uniform3fv(locs.uEyePos, eye);
+          gl.uniform1f(locs.uReflectivity, state.reflectivity);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_CUBE_MAP, cubeMaps[state.envTex]);
+          gl.uniform1i(locs.uEnvMap, 0);
+
+          const bp = bumpPairs[state.bumpTex];
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, bp.colorTex);
+          gl.uniform1i(locs.uColorMap, 1);
+
+          gl.activeTexture(gl.TEXTURE2);
+          gl.bindTexture(gl.TEXTURE_2D, bp.normalTex);
+          gl.uniform1i(locs.uNormalMap, 2);
+
+          gl.uniform1i(locs.uBumpEnabled, state.bumpEnabled ? 1 : 0);
+          gl.uniform1f(locs.uBumpScale, state.bumpScale);
+          gl.uniform3fv(locs.uLightPos, lightPos);
+          const vmMap = { lit: 0, normalMap: 1, worldNormal: 2 };
+          gl.uniform1i(locs.uViewMode, vmMap[state.viewMode]);
+
+          gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+          updateVectorReadout(eye, lightPos);
+
+          requestAnimationFrame(render);
+        }
+
+        updateUI();
+        requestAnimationFrame(render);
+      })();
+    </script>
+  </body>
+</html>

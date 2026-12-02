@@ -29,7 +29,7 @@ objectives:
   ]
 prerequisites: [程序设计基础, 线性代数基础, 基础数据结构]
 teachers: [lameduck]
-updatedDate: 2026-11-07
+updatedDate: 2026-12-02
 ---
 
 ## 课程简介
@@ -89,13 +89,18 @@ updatedDate: 2026-11-07
    - [第四讲：从多边形到平滑着色](/slides/computer-graphics/ch06/lecture-6-4.html)
    - [第五讲：WebGL2 光照与着色器实现](/slides/computer-graphics/ch06/lecture-6-5.html)
 7. **纹理映射**：纹理坐标、采样与滤波、环境映射与凹凸贴图
+   - [第一讲：为什么需要纹理映射？](/slides/computer-graphics/ch07/lecture-7-1.html)
+   - [第二讲：二维图像如何映射到三维表面？](/slides/computer-graphics/ch07/lecture-7-2.html)
+   - [第三讲：如何用 WebGL2 完成一次纹理映射？](/slides/computer-graphics/ch07/lecture-7-3.html)
+   - [第四讲：纹理为什么会模糊、闪烁或重复？](/slides/computer-graphics/ch07/lecture-7-4.html)
+   - [第五讲：纹理如何产生更复杂的真实感效果？](/slides/computer-graphics/ch07/lecture-7-5.html)
 8. **使用帧缓存（介绍）**：Alpha 混合、FBO 离屏渲染、图像后处理与拾取
 9. **层级建模方法（介绍）**：实例变换、树结构、递归遍历与场景图
 10. **从几何到像素（教材第 12 章）**：裁剪、光栅化、Z-Buffer 与反走样
 
 ## 课件资源
 
-第〇章课程概述以及第一至第六章已发布的课件均可从上方章节目录直接打开，也可在[教学资源页](/resources/)按“计算机图形学”筛选。第一章课件中的视频暂以封面图占位，外链就绪后补充。
+第〇章课程概述以及第一至第七章已发布的课件均可从上方章节目录直接打开，也可在[教学资源页](/resources/)按“计算机图形学”筛选。第一章课件中的视频暂以封面图占位，外链就绪后补充。
 
 ## Demo 与配套代码
 
@@ -164,6 +169,29 @@ updatedDate: 2026-11-07
 
 光源与材质参数、法向量与漫反射、三维模型着色方式对比以及 Gouraud/Phong 着色器代码实现比较四个互动实验保留在第六章对应课件中直接启动。
 
+### 第七章：纹理映射
+
+- 图像贴图立方体：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureCube1.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureCube1.js)
+- 棋盘纹理立方体：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureCube2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureCube2.js)
+- 棋盘纹理立方体（版本 2）：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureCubev2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureCubev2.js)
+- 双纹理立方体：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureCube3.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureCube3.js)
+- 双纹理立方体（版本 2）：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureCubev3.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureCubev3.js)
+- 棋盘与正弦纹理叠加：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureCube4.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureCube4.js)
+- 棋盘与正弦纹理叠加（版本 2）：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureCubev4.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureCubev4.js)
+- 图像贴图球体：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureSphere1.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureSphere1.js)
+- 棋盘纹理球体：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureSphere2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureSphere2.js)
+- 纹理滤波与走样：[运行 Demo](/slides/computer-graphics/code-demos/chap7/textureSquare.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/textureSquare.js)
+- 三维纹理切片：[运行 Demo](/slides/computer-graphics/code-demos/chap7/texture3D3.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/texture3D3.js)
+- 立方体环境映射：[运行 Demo](/slides/computer-graphics/code-demos/chap7/reflectionMap.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/reflectionMap.js)
+- 立方体环境映射（版本 2）：[运行 Demo](/slides/computer-graphics/code-demos/chap7/reflectionMap1.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/reflectionMap1.js)
+- 球体环境映射：[运行 Demo](/slides/computer-graphics/code-demos/chap7/reflectionMap2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/reflectionMap2.js)
+- 物体旋转与立方体反射：[运行 Demo](/slides/computer-graphics/code-demos/chap7/reflectingCube.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/reflectingCube.js)
+- 物体旋转与球体反射：[运行 Demo](/slides/computer-graphics/code-demos/chap7/reflectingSphere.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/reflectingSphere.js)
+- 平面凹凸映射：[运行 Demo](/slides/computer-graphics/code-demos/chap7/bumpMap.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/bumpMap.js)
+- 地形数据凹凸映射：[运行 Demo](/slides/computer-graphics/code-demos/chap7/bumpMap2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch07/bumpMap2.js)
+
+像素与纹素、UV 角点、中间体映射、WebGL2 纹理代码对照、纹理滤波以及环境反射与法线扰动的六个互动实验可从对应课件打开。
+
 ## 实验任务
 
 实验将围绕 WebGL 基础、二维与三维变换、观察与投影、光照着色、纹理映射及基础光栅算法逐步展开。每次实验必须按照统一要求完成邮件与课程平台双渠道提交，并检查压缩包命名、目录结构和运行入口。
@@ -185,6 +213,8 @@ updatedDate: 2026-11-07
 - Khronos WebGL 官方文档及课程讲义。
 
 ## 更新记录
+
+- 2026-12-02：发布第七章五讲课件、六个互动实验及 18 个 WebGL2 纹理映射代码示例。
 
 - 2026-11-07：发布第六章第四、五讲，补充三种模型着色方式与 Gouraud/Phong 着色器实现对比实验及配套图片。
 - 2026-11-01：补充第五章 4 个正交与透视投影 WebGL 示例及配套源码。

@@ -1,0 +1,3012 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D07-06 · 中间体映射与正／逆向映射交互实验</title>
+    <style>
+      /* 极简现代教材视觉体系：高对比深蓝/青蓝/琥珀配色，适合教室投影 */
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --navy-primary: #153653;
+        --slate-secondary: #597083;
+        --cyan-accent: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --green-valid: #10b981;
+        --green-bg: #ecfdf5;
+        --amber-warn: #d97706;
+        --amber-bg: #fffbeb;
+        --border-light: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Roboto,
+          sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        background-color: var(--bg-page);
+        color: var(--navy-primary);
+        line-height: 1.45;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* 顶部导航栏与双实验标签页 */
+      header.app-header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border-light);
+        padding: 10px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .app-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        letter-spacing: 0.3px;
+      }
+
+      .tab-switcher {
+        display: flex;
+        gap: 8px;
+        background: var(--bg-page);
+        padding: 4px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border-light);
+      }
+
+      .tab-btn {
+        font-family: inherit;
+        font-size: 18px;
+        font-weight: 700;
+        padding: 6px 18px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--slate-secondary);
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+
+      .tab-btn:hover {
+        color: var(--navy-primary);
+      }
+
+      .tab-btn.active {
+        background: var(--cyan-accent);
+        color: #ffffff;
+      }
+
+      /* 通用控件样式 */
+      .toolbar-strip {
+        background: var(--bg-card);
+        border-bottom: 1.5px solid var(--border-light);
+        padding: 10px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 18px;
+      }
+
+      .ctrl-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+      }
+
+      .ctrl-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 17px;
+        font-weight: 500;
+      }
+
+      .ctrl-item label {
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      select,
+      button.ui-btn,
+      input[type='range'] {
+        font-family: inherit;
+        font-size: 16px;
+        color: var(--navy-primary);
+        background: #ffffff;
+        border: 1.5px solid var(--border-light);
+        border-radius: 6px;
+        padding: 4px 10px;
+        outline: none;
+      }
+
+      select:hover,
+      button.ui-btn:hover {
+        border-color: var(--cyan-accent);
+      }
+
+      button.ui-btn {
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      button.ui-btn.primary {
+        background: var(--cyan-accent);
+        color: #ffffff;
+        border-color: var(--cyan-accent);
+      }
+
+      button.ui-btn.primary:hover {
+        background: var(--cyan-dark);
+      }
+
+      input[type='range'] {
+        width: 96px;
+        padding: 0;
+        accent-color: var(--cyan-accent);
+        cursor: pointer;
+      }
+
+      input[type='checkbox'] {
+        width: 17px;
+        height: 17px;
+        accent-color: var(--cyan-accent);
+        cursor: pointer;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+
+      /* 实验页面容器 */
+      .mode-view {
+        display: none;
+        flex-direction: column;
+        flex: 1;
+      }
+
+      .mode-view.active {
+        display: flex;
+      }
+
+      /* =====================================================================
+       模式一：两步中间体映射布局 (左35% : 右65%)
+       ===================================================================== */
+      .two-step-workspace {
+        display: grid;
+        grid-template-columns: 35fr 65fr;
+        gap: 18px;
+        padding: 14px 24px;
+        max-width: 1920px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      @media (max-width: 1120px) {
+        .two-step-workspace {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel-box {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .panel-heading {
+        font-size: 21px;
+        font-weight: 700;
+        color: var(--navy-primary);
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .panel-sub {
+        font-size: 15px;
+        color: var(--slate-secondary);
+        margin-bottom: 10px;
+      }
+
+      .stage-wrap {
+        position: relative;
+        width: 100%;
+        height: 410px;
+        min-height: 330px;
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        overflow: hidden;
+        background: #ffffff;
+      }
+
+      canvas.stage-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+
+      /* 底部状态读数栏 */
+      .readout-strip {
+        max-width: 1920px;
+        width: calc(100% - 48px);
+        margin: 0 auto 14px;
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 12px 18px;
+      }
+
+      .readout-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 10px 18px;
+        font-size: 16px;
+      }
+
+      .kv-cell {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--bg-page);
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--border-light);
+      }
+
+      .kv-k {
+        color: var(--slate-secondary);
+        font-weight: 500;
+      }
+
+      .swatch-box {
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        border-radius: 4px;
+        border: 1.5px solid #94a3b8;
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+
+      .alert-pill {
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 600;
+        margin-top: 8px;
+      }
+
+      .alert-pill.amber {
+        background: var(--amber-bg);
+        color: var(--amber-warn);
+        border: 1px solid #fde68a;
+      }
+
+      .alert-pill.green {
+        background: var(--green-bg);
+        color: #065f46;
+        border: 1px solid #a7f3d0;
+      }
+
+      /* =====================================================================
+       模式二：正／逆向映射对比布局
+       ===================================================================== */
+      .fwd-inv-workspace {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        padding: 14px 24px;
+        max-width: 1920px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      @media (max-width: 1120px) {
+        .fwd-inv-workspace {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .grid-canvas-wrap {
+        position: relative;
+        width: 100%;
+        height: 410px;
+        border: 1.5px solid var(--border-light);
+        border-radius: 8px;
+        background: #ffffff;
+        overflow: hidden;
+      }
+
+      .stat-bar {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px 14px;
+        margin-top: 10px;
+        font-size: 16px;
+      }
+
+      /* 可折叠“机制与实现”面板 */
+      footer.docs-footer {
+        max-width: 1920px;
+        width: calc(100% - 48px);
+        margin: 0 auto 20px;
+      }
+
+      details.impl-details {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        border-radius: 10px;
+        padding: 12px 18px;
+      }
+
+      details.impl-details summary {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--cyan-accent);
+        cursor: pointer;
+        outline: none;
+      }
+
+      .impl-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+        gap: 16px;
+        margin-top: 12px;
+        font-size: 15px;
+      }
+
+      .impl-card {
+        background: var(--bg-page);
+        border: 1px solid var(--border-light);
+        border-radius: 8px;
+        padding: 12px;
+      }
+
+      .impl-card h4 {
+        font-size: 17px;
+        color: var(--navy-primary);
+        margin-bottom: 6px;
+      }
+
+      .code-pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.45;
+        padding: 10px;
+        border-radius: 6px;
+        overflow-x: auto;
+        white-space: pre;
+        margin-top: 8px;
+      }
+
+      #gl-fallback-box {
+        position: absolute;
+        inset: 0;
+        background: #ffffff;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        z-index: 30;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 顶部标题与模式标签页切换 -->
+    <header class="app-header">
+      <div class="app-title">D07-06 · 中间体映射与正／逆向映射交互实验</div>
+      <nav class="tab-switcher">
+        <button type="button" class="tab-btn active" data-tab="mode1">1. 两步中间体映射</button>
+        <button type="button" class="tab-btn" data-tab="mode2">2. 正／逆向映射对比</button>
+      </nav>
+    </header>
+
+    <!-- =======================================================================
+       模式一：两步中间体映射 (O-映射 + S-映射)
+       ======================================================================= -->
+    <div id="view-mode1" class="mode-view active">
+      <div class="toolbar-strip">
+        <div class="ctrl-group">
+          <div class="ctrl-item">
+            <label for="m1-target">目标物体：</label>
+            <select id="m1-target">
+              <option value="vase" selected>花瓶外表面 (轴对称浅凹陷)</option>
+              <option value="sphere">球体 (简洁对照)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-item">
+            <label for="m1-proxy">中间体：</label>
+            <select id="m1-proxy">
+              <option value="cylinder" selected>圆柱体 (仅侧面参数化)</option>
+              <option value="sphere">球体 (经纬参数化)</option>
+              <option value="cube">正方体 (六面投影参数化)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-item">
+            <label for="m1-omap">O-映射：</label>
+            <select id="m1-omap">
+              <option value="centroid" selected>参考中心射线 (体积质心)</option>
+              <option value="objNormal">物体表面法线 (插值法线)</option>
+              <option value="proxyNormal">中间体法线 (法线过P)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-item">
+            <label for="m1-tex">纹理：</label>
+            <select id="m1-tex">
+              <option value="grid" selected>带方向标记的经纬网</option>
+              <option value="checker">8×8 棋盘格</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-item">
+            <label for="m1-alpha">中间体透明度：</label>
+            <input type="range" id="m1-alpha" min="0.05" max="0.65" step="0.05" value="0.24" />
+            <span class="mono" id="m1-alpha-val">0.24</span>
+          </div>
+          <div class="ctrl-item">
+            <label><input type="checkbox" id="m1-wire" /> 线框</label>
+            <label><input type="checkbox" id="m1-ray" checked /> 对应射线</label>
+          </div>
+          <button type="button" class="ui-btn" id="m1-reset-cam">恢复视角</button>
+          <button type="button" class="ui-btn primary" id="m1-reset">重置</button>
+        </div>
+      </div>
+
+      <!-- 主工作区：左35% 纹理空间，右65% 三维表面与中间体 -->
+      <div class="two-step-workspace">
+        <!-- 左栏：纹理空间 -->
+        <section class="panel-box">
+          <div class="panel-heading">
+            <span>纹理空间 (S-映射落点)</span>
+            <span class="mono" style="font-size: 15px; color: var(--cyan-accent)" id="m1-uv-badge"
+              >UV = (0.500, 0.500)</span
+            >
+          </div>
+          <p class="panel-sub">u 向右周期重复，v 向上边缘钳制；青蓝十字标示 Q 对应的采样位置。</p>
+
+          <div class="stage-wrap">
+            <canvas id="m1-uv-canvas" class="stage-canvas"></canvas>
+          </div>
+
+          <div id="m1-uv-notice" class="alert-pill green">采样有效：P → Q → UV 映射连续。</div>
+        </section>
+
+        <!-- 右栏：三维表面与半透明中间体 -->
+        <section class="panel-box">
+          <div class="panel-heading">
+            <span>三维表面与包围中间体 (WebGL2 逐片元计算)</span>
+            <span style="font-size: 14px; color: var(--slate-secondary)" id="m1-centroid-label"
+              >局部体积质心 C = (0.000, 0.000, 0.000)</span
+            >
+          </div>
+          <p class="panel-sub">
+            拖动旋转视角（不改变局部坐标）；点击物体外表面选取检查点 P（青蓝）观察其对应的
+            Q（绿/琥珀）。
+          </p>
+
+          <div class="stage-wrap">
+            <canvas id="m1-gl-canvas" class="stage-canvas"></canvas>
+            <div id="gl-fallback-box">
+              <h3 style="color: #b91c1c; margin-bottom: 8px">WebGL 2.0 不可用</h3>
+              <p id="gl-fallback-msg" style="color: var(--slate-secondary)">
+                当前浏览器未能初始化 WebGL2 上下文，请开启硬件加速或更换现代浏览器。
+              </p>
+            </div>
+          </div>
+
+          <div class="alert-pill amber" style="margin-top: 8px; font-weight: 500">
+            说明：本Demo采用几何对应，不执行投影线段的物体自遮挡检查；对凹陷区域线段可能再次穿过表面。使用归一化插值法线。
+          </div>
+        </section>
+      </div>
+
+      <!-- 底部选中点读数 -->
+      <section class="readout-strip">
+        <div class="readout-grid">
+          <div class="kv-cell">
+            <span class="kv-k">表面点 P (局部坐标)：</span>
+            <span class="mono" id="r1-pos-p">(0.000, 0.000, 0.000)</span>
+          </div>
+          <div class="kv-cell">
+            <span class="kv-k">投影方向 / 法线向量：</span>
+            <span class="mono" id="r1-dir">(0.000, 0.000, 1.000)</span>
+          </div>
+          <div class="kv-cell">
+            <span class="kv-k">中间体对应点 Q：</span>
+            <span class="mono" id="r1-pos-q">(0.000, 0.000, 0.000)</span>
+          </div>
+          <div class="kv-cell">
+            <span class="kv-k">中间体命中区域：</span>
+            <span class="mono" id="r1-hit-region">圆柱体 · 侧面</span>
+          </div>
+          <div class="kv-cell">
+            <span class="kv-k">S-映射计算 UV：</span>
+            <span class="mono" id="r1-uv">(0.500, 0.500)</span>
+          </div>
+          <div class="kv-cell">
+            <span class="kv-k">采样纹理颜色：</span>
+            <span class="mono">
+              <span class="swatch-box" id="r1-swatch"></span>
+              <span id="r1-color">RGB(240, 244, 248)</span>
+            </span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- =======================================================================
+       模式二：正／逆向映射对比 (Forward vs Inverse Mapping)
+       ======================================================================= -->
+    <div id="view-mode2" class="mode-view">
+      <div class="toolbar-strip">
+        <div class="ctrl-group">
+          <div class="ctrl-item">
+            <label for="m2-scale">放大倍率 k (目标网格 8k×8k)：</label>
+            <input type="range" id="m2-scale" min="1" max="6" step="1" value="3" />
+            <span class="mono" id="m2-scale-val">3× (24×24 = 576 像素)</span>
+          </div>
+
+          <div class="ctrl-item">
+            <label for="m2-filter">逆向过滤方式：</label>
+            <select id="m2-filter">
+              <option value="nearest" selected>最近邻 (Nearest)</option>
+              <option value="bilinear">双线性 (Bilinear)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-item">
+            <label><input type="checkbox" id="m2-anim" checked /> 箭头示意动画</label>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <button type="button" class="ui-btn primary" id="m2-reset">重置模式二</button>
+        </div>
+      </div>
+
+      <!-- 左右并排对比区 -->
+      <div class="fwd-inv-workspace">
+        <!-- 左：正向逐点写入 -->
+        <section class="panel-box">
+          <div class="panel-heading">
+            <span>正向逐点写入 (Forward Mapping)</span>
+            <span class="mono" style="font-size: 15px; color: var(--amber-warn)" id="m2-hole-badge"
+              >空洞率: 88.89%</span
+            >
+          </div>
+          <p class="panel-sub">
+            遍历 8×8=64 个源纹素中心，每个样本只写入一个目标像素；白色为未写入空洞（点击查看来源）。
+          </p>
+
+          <div class="grid-canvas-wrap">
+            <canvas id="m2-fwd-canvas" class="stage-canvas"></canvas>
+          </div>
+
+          <div class="stat-bar">
+            <div class="kv-cell">
+              <span class="kv-k">目标采样像素总数：</span
+              ><span class="mono" id="m2-f-total">576</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">已写入像素数：</span><span class="mono" id="m2-f-written">64</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">未写入空洞数：</span
+              ><span class="mono" style="color: var(--amber-warn)" id="m2-f-holes">512</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">空洞率 (1 - 1/k²)：</span
+              ><span class="mono" style="color: var(--amber-warn)" id="m2-f-rate">88.89%</span>
+            </div>
+          </div>
+
+          <div id="m2-f-inspect" class="alert-pill amber" style="margin-top: 8px">
+            点击上方左侧网格：查看该目标格是否由源纹素写入。
+          </div>
+          <p style="font-size: 14px; color: var(--slate-secondary); margin-top: 6px">
+            说明：此处演示每个源样本只写一个像素；面积覆盖（Splatting/多边形光栅化）等正向方法也可避免空洞。
+          </p>
+        </section>
+
+        <!-- 右：逆向逐像素查询 -->
+        <section class="panel-box">
+          <div class="panel-heading">
+            <span>逆向逐像素查询 (Inverse Mapping)</span>
+            <span class="mono" style="font-size: 15px; color: var(--green-valid)"
+              >✓ 目标区域完整覆盖 (空洞率 0%)</span
+            >
+          </div>
+          <p class="panel-sub">
+            遍历每个目标像素中心，反求连续 UV 并采样源纹理（点击右侧目标格观察共享源纹理采样落点）。
+          </p>
+
+          <div class="grid-canvas-wrap">
+            <canvas id="m2-inv-canvas" class="stage-canvas"></canvas>
+          </div>
+
+          <div class="stat-bar">
+            <div class="kv-cell">
+              <span class="kv-k">已写入像素数：</span
+              ><span class="mono" id="m2-i-written">576 / 576</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">空洞像素数：</span
+              ><span class="mono" style="color: var(--green-valid)">0 (0.00%)</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">选中目标像素索引：</span
+              ><span class="mono" id="m2-i-idx">(0, 0)</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">反求连续 UV 坐标：</span
+              ><span class="mono" id="m2-i-uv">(0.021, 0.021)</span>
+            </div>
+          </div>
+
+          <div id="m2-i-inspect" class="alert-pill green" style="margin-top: 8px">
+            采样颜色：RGB(29, 78, 120) | 逆向遍历决定是否漏写；过滤方式决定采样颜色。
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 底部可折叠“机制与实现”面板 -->
+    <footer class="docs-footer">
+      <details class="impl-details">
+        <summary>展开／收起：机制与实现说明（含实际编译运行的 WebGL2 / GLSL ES 3.00 源码）</summary>
+        <div class="impl-grid">
+          <div class="impl-card">
+            <h4>1. 正方体六面局部 UV 参数化约定</h4>
+            <p>
+              根据交点 Q 所在边界及固定面优先级（+X, -X, +Y, -Y, +Z,
+              -Z）确定所属面，将相对中心坐标归一化至 [-1, 1] 后映射到 [0, 1]：
+            </p>
+            <pre class="code-pre">
++X 面: u = (-qz/B + 1)/2,  v = (qy/B + 1)/2
+-X 面: u = ( qz/B + 1)/2,  v = (qy/B + 1)/2
++Y 面: u = ( qx/B + 1)/2,  v = (-qz/B + 1)/2
+-Y 面: u = ( qx/B + 1)/2,  v = ( qz/B + 1)/2
++Z 面: u = ( qx/B + 1)/2,  v = ( qy/B + 1)/2
+-Z 面: u = (-qx/B + 1)/2,  v = ( qy/B + 1)/2</pre>
+          </div>
+          <div class="impl-card">
+            <h4>2. 片元着色器源码 (GLSL ES 3.00 实际编译文本)</h4>
+            <pre class="code-pre" id="shader-source-viewer"></pre>
+          </div>
+        </div>
+      </details>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =========================================================================
+        // 1. 共享纹理生成：8×8 非纯白高对比科学配色纹素（供左右两栏、GPU与CPU共同读取）
+        // =========================================================================
+        const TEX_N = 8;
+        // 避免纯白 [255,255,255]，防止与模式二白色空洞混淆
+        const PALETTE = [
+          [232, 238, 244], // 0: 浅冷灰
+          [29, 78, 120], // 1: 深海蓝
+          [17, 135, 155], // 2: 主题青蓝
+          [217, 119, 6], // 3: 琥珀金
+          [16, 150, 108], // 4: 翠绿
+        ];
+
+        // 生成两种纹理模式：'grid' (带方向标记经纬网) 与 'checker' (棋盘)
+        // 存储顺序：row = 0 对应图像最底行 (v 接近 0)，col = 0 对应最左列 (u 接近 0)
+        function buildTextureData(style) {
+          const data = new Uint8Array(TEX_N * TEX_N * 4);
+          for (let j = 0; j < TEX_N; j++) {
+            for (let i = 0; i < TEX_N; i++) {
+              let rgb = PALETTE[0];
+              if (style === 'checker') {
+                rgb = (i + j) % 2 === 0 ? PALETTE[2] : PALETTE[0];
+              } else {
+                // 经纬网与方向标记：底边(j=0)深蓝，左边(i=0)青蓝，右上(i=6,j=6)琥珀角标，其余网格线
+                if (i === 0 && j === 0)
+                  rgb = PALETTE[4]; // 原点 (0,0) 绿色标记
+                else if (i >= 5 && j >= 5)
+                  rgb = PALETTE[3]; // 右上象限琥珀方向块
+                else if (j === 0)
+                  rgb = PALETTE[1]; // v=0 底边深蓝指示带
+                else if (i === 0)
+                  rgb = PALETTE[2]; // u=0 左边青蓝指示带
+                else if (i === 4 || j === 4)
+                  rgb = PALETTE[1]; // 中线经纬轴
+                else rgb = (i + j) % 2 === 0 ? [220, 230, 238] : [238, 243, 247];
+              }
+              const idx = (j * TEX_N + i) * 4;
+              data[idx] = rgb[0];
+              data[idx + 1] = rgb[1];
+              data[idx + 2] = rgb[2];
+              data[idx + 3] = 255;
+            }
+          }
+          return data;
+        }
+
+        function clamp(v, min, max) {
+          return Math.max(min, Math.min(max, v));
+        }
+
+        /**
+         * CPU 端最近邻采样：u 周期重复 (fract)，v 边缘钳制 (clamp)
+         */
+        function sampleTexture2D(texBytes, u, v, filterMode = 'nearest') {
+          // u 周期重复, v 边缘钳制
+          const su = u - Math.floor(u);
+          const tv = clamp(v, 0.0, 0.999999);
+
+          if (filterMode === 'nearest') {
+            const i = clamp(Math.floor(su * TEX_N), 0, TEX_N - 1);
+            const j = clamp(Math.floor(tv * TEX_N), 0, TEX_N - 1);
+            const idx = (j * TEX_N + i) * 4;
+            return [texBytes[idx], texBytes[idx + 1], texBytes[idx + 2]];
+          } else {
+            // 双线性过滤 (CLAMP_TO_EDGE)
+            const x = clamp(u, 0, 1) * TEX_N - 0.5;
+            const y = clamp(v, 0, 1) * TEX_N - 0.5;
+            const i0 = Math.floor(x);
+            const j0 = Math.floor(y);
+            const a = x - i0;
+            const b = y - j0;
+
+            const getPx = (ii, jj) => {
+              const ci = clamp(ii, 0, TEX_N - 1);
+              const cj = clamp(jj, 0, TEX_N - 1);
+              const idx = (cj * TEX_N + ci) * 4;
+              return [texBytes[idx], texBytes[idx + 1], texBytes[idx + 2]];
+            };
+
+            const c00 = getPx(i0, j0);
+            const c10 = getPx(i0 + 1, j0);
+            const c01 = getPx(i0, j0 + 1);
+            const c11 = getPx(i0 + 1, j0 + 1);
+
+            const w00 = (1 - a) * (1 - b);
+            const w10 = a * (1 - b);
+            const w01 = (1 - a) * b;
+            const w11 = a * b;
+
+            return [
+              Math.round(w00 * c00[0] + w10 * c10[0] + w01 * c01[0] + w11 * c11[0]),
+              Math.round(w00 * c00[1] + w10 * c10[1] + w01 * c01[1] + w11 * c11[1]),
+              Math.round(w00 * c00[2] + w10 * c10[2] + w01 * c01[2] + w11 * c11[2]),
+            ];
+          }
+        }
+
+        // =========================================================================
+        // 2. 轻量级 3D 向量与矩阵库
+        // =========================================================================
+        const Vec3 = {
+          sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+          add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+          scale: (v, s) => [v[0] * s, v[1] * s, v[2] * s],
+          dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+          cross: (a, b) => [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+          ],
+          len: (v) => Math.hypot(v[0], v[1], v[2]),
+          normalize: (v) => {
+            const l = Math.hypot(v[0], v[1], v[2]);
+            return l > 1e-8 ? [v[0] / l, v[1] / l, v[2] / l] : [0, 0, 0];
+          },
+        };
+
+        const Mat4 = {
+          identity() {
+            const m = new Float32Array(16);
+            m[0] = m[5] = m[10] = m[15] = 1;
+            return m;
+          },
+          perspective(fovRad, aspect, near, far) {
+            const m = new Float32Array(16);
+            const f = 1.0 / Math.tan(fovRad * 0.5);
+            m[0] = f / aspect;
+            m[5] = f;
+            m[10] = (far + near) / (near - far);
+            m[11] = -1;
+            m[14] = (2 * far * near) / (near - far);
+            return m;
+          },
+          lookAt(eye, target, up) {
+            const z = Vec3.normalize(Vec3.sub(eye, target));
+            const x = Vec3.normalize(Vec3.cross(up, z));
+            const y = Vec3.cross(z, x);
+            const m = new Float32Array(16);
+            m[0] = x[0];
+            m[1] = y[0];
+            m[2] = z[0];
+            m[3] = 0;
+            m[4] = x[1];
+            m[5] = y[1];
+            m[6] = z[1];
+            m[7] = 0;
+            m[8] = x[2];
+            m[9] = y[2];
+            m[10] = z[2];
+            m[11] = 0;
+            m[12] = -Vec3.dot(x, eye);
+            m[13] = -Vec3.dot(y, eye);
+            m[14] = -Vec3.dot(z, eye);
+            m[15] = 1;
+            return m;
+          },
+          multiply(a, b) {
+            const out = new Float32Array(16);
+            for (let c = 0; c < 4; c++) {
+              for (let r = 0; r < 4; r++) {
+                out[c * 4 + r] =
+                  a[0 * 4 + r] * b[c * 4 + 0] +
+                  a[1 * 4 + r] * b[c * 4 + 1] +
+                  a[2 * 4 + r] * b[c * 4 + 2] +
+                  a[3 * 4 + r] * b[c * 4 + 3];
+              }
+            }
+            return out;
+          },
+          invert(m) {
+            const inv = new Float32Array(16);
+            inv[0] =
+              m[5] * m[10] * m[15] -
+              m[5] * m[11] * m[14] -
+              m[9] * m[6] * m[15] +
+              m[9] * m[7] * m[14] +
+              m[13] * m[6] * m[11] -
+              m[13] * m[7] * m[10];
+            inv[4] =
+              -m[4] * m[10] * m[15] +
+              m[4] * m[11] * m[14] +
+              m[8] * m[6] * m[15] -
+              m[8] * m[7] * m[14] -
+              m[12] * m[6] * m[11] +
+              m[12] * m[7] * m[10];
+            inv[8] =
+              m[4] * m[9] * m[15] -
+              m[4] * m[11] * m[13] -
+              m[8] * m[5] * m[15] +
+              m[8] * m[7] * m[13] +
+              m[12] * m[5] * m[11] -
+              m[12] * m[7] * m[9];
+            inv[12] =
+              -m[4] * m[9] * m[14] +
+              m[4] * m[10] * m[13] +
+              m[8] * m[5] * m[14] -
+              m[8] * m[6] * m[13] -
+              m[12] * m[5] * m[10] +
+              m[12] * m[6] * m[9];
+            inv[1] =
+              -m[1] * m[10] * m[15] +
+              m[1] * m[11] * m[14] +
+              m[9] * m[2] * m[15] -
+              m[9] * m[3] * m[14] -
+              m[13] * m[2] * m[11] +
+              m[13] * m[3] * m[10];
+            inv[5] =
+              m[0] * m[10] * m[15] -
+              m[0] * m[11] * m[14] -
+              m[8] * m[2] * m[15] +
+              m[8] * m[3] * m[14] +
+              m[12] * m[2] * m[11] -
+              m[12] * m[3] * m[10];
+            inv[9] =
+              -m[0] * m[9] * m[15] +
+              m[0] * m[11] * m[13] +
+              m[8] * m[1] * m[15] -
+              m[8] * m[3] * m[13] -
+              m[12] * m[1] * m[11] +
+              m[12] * m[3] * m[9];
+            inv[13] =
+              m[0] * m[9] * m[14] -
+              m[0] * m[10] * m[13] -
+              m[8] * m[1] * m[14] +
+              m[8] * m[2] * m[13] +
+              m[12] * m[1] * m[10] -
+              m[12] * m[2] * m[9];
+            inv[2] =
+              m[1] * m[6] * m[15] -
+              m[1] * m[7] * m[14] -
+              m[5] * m[2] * m[15] +
+              m[5] * m[3] * m[14] +
+              m[13] * m[2] * m[7] -
+              m[13] * m[3] * m[6];
+            inv[6] =
+              -m[0] * m[6] * m[15] +
+              m[0] * m[7] * m[14] +
+              m[4] * m[2] * m[15] -
+              m[4] * m[3] * m[14] -
+              m[12] * m[2] * m[7] +
+              m[12] * m[3] * m[6];
+            inv[10] =
+              m[0] * m[5] * m[15] -
+              m[0] * m[7] * m[13] -
+              m[4] * m[1] * m[15] +
+              m[4] * m[3] * m[13] +
+              m[12] * m[1] * m[7] -
+              m[12] * m[3] * m[5];
+            inv[14] =
+              -m[0] * m[5] * m[14] +
+              m[0] * m[6] * m[13] +
+              m[4] * m[1] * m[14] -
+              m[4] * m[2] * m[13] -
+              m[12] * m[1] * m[6] +
+              m[12] * m[2] * m[5];
+            inv[3] =
+              -m[1] * m[6] * m[11] +
+              m[1] * m[7] * m[10] +
+              m[5] * m[2] * m[11] -
+              m[5] * m[3] * m[10] -
+              m[9] * m[2] * m[7] +
+              m[9] * m[3] * m[6];
+            inv[7] =
+              m[0] * m[6] * m[11] -
+              m[0] * m[7] * m[10] -
+              m[4] * m[2] * m[11] +
+              m[4] * m[3] * m[10] +
+              m[8] * m[2] * m[7] -
+              m[8] * m[3] * m[6];
+            inv[11] =
+              -m[0] * m[5] * m[11] +
+              m[0] * m[7] * m[9] +
+              m[4] * m[1] * m[11] -
+              m[4] * m[3] * m[9] -
+              m[8] * m[1] * m[7] +
+              m[8] * m[3] * m[5];
+            inv[15] =
+              m[0] * m[5] * m[10] -
+              m[0] * m[6] * m[9] -
+              m[4] * m[1] * m[10] +
+              m[4] * m[2] * m[9] +
+              m[8] * m[1] * m[6] -
+              m[8] * m[2] * m[5];
+            let det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
+            if (!det) return null;
+            det = 1.0 / det;
+            for (let i = 0; i < 16; i++) inv[i] *= det;
+            return inv;
+          },
+          transformPoint(m, p) {
+            const x = p[0],
+              y = p[1],
+              z = p[2];
+            const w = m[3] * x + m[7] * y + m[11] * z + m[15] || 1.0;
+            return [
+              (m[0] * x + m[4] * y + m[8] * z + m[12]) / w,
+              (m[1] * x + m[5] * y + m[9] * z + m[13]) / w,
+              (m[2] * x + m[6] * y + m[10] * z + m[14]) / w,
+            ];
+          },
+        };
+
+        // =========================================================================
+        // 3. 目标几何与体积质心计算（闭合、轴对称、带浅凹陷的花瓶外表面 + 球体）
+        // =========================================================================
+
+        /**
+         * 计算闭合三角网格的真实体积质心 (Signed Tetrahedra Volume Weighted Centroid)
+         */
+        function computeVolumeCentroid(positions, indices) {
+          let totalVol = 0;
+          let cx = 0,
+            cy = 0,
+            cz = 0;
+          for (let i = 0; i < indices.length; i += 3) {
+            const i0 = indices[i] * 3,
+              i1 = indices[i + 1] * 3,
+              i2 = indices[i + 2] * 3;
+            const x0 = positions[i0],
+              y0 = positions[i0 + 1],
+              z0 = positions[i0 + 2];
+            const x1 = positions[i1],
+              y1 = positions[i1 + 1],
+              z1 = positions[i1 + 2];
+            const x2 = positions[i2],
+              y2 = positions[i2 + 1],
+              z2 = positions[i2 + 2];
+
+            // 有向四面体体积 6*V = det([p0, p1, p2])
+            const det =
+              x0 * (y1 * z2 - y2 * z1) - y0 * (x1 * z2 - x2 * z1) + z0 * (x1 * y2 - x2 * y1);
+            totalVol += det;
+            cx += det * (x0 + x1 + x2);
+            cy += det * (y0 + y1 + y2);
+            cz += det * (z0 + z1 + z2);
+          }
+          if (Math.abs(totalVol) < 1e-8) return [0, 0, 0];
+          return [cx / (4.0 * totalVol), cy / (4.0 * totalVol), cz / (4.0 * totalVol)];
+        }
+
+        /**
+         * 生成闭合花瓶外表面（上下两端封盖，腰部带有浅凹陷以便展示凹面法线投影差异）
+         */
+        function createClosedVaseMesh(rings = 56, sectors = 72) {
+          // 轮廓半径曲线 r(t), t in [0, 1], 高度 y in [-0.85, 0.85]
+          function profile(t) {
+            const y = -0.85 + 1.7 * t;
+            // 底部宽腹 -> 中上部浅凹陷颈部 -> 顶部微外撇口沿
+            const r =
+              0.44 +
+              0.24 * Math.sin(t * Math.PI * 1.15) -
+              0.14 * Math.exp(-Math.pow((t - 0.68) / 0.14, 2));
+            return { r: Math.max(0.05, r), y };
+          }
+
+          const positions = [];
+          const normals = [];
+          const indices = [];
+
+          // 1. 底部中心点 (封盖成闭合流形)
+          positions.push(0, -0.85, 0);
+          normals.push(0, -1, 0);
+          const bottomRingStart = 1;
+          const p0 = profile(0);
+          for (let s = 0; s <= sectors; s++) {
+            const phi = (s / sectors) * Math.PI * 2;
+            positions.push(p0.r * Math.cos(phi), p0.y, p0.r * Math.sin(phi));
+            normals.push(0, -1, 0);
+          }
+          for (let s = 0; s < sectors; s++) {
+            indices.push(0, bottomRingStart + s, bottomRingStart + s + 1);
+          }
+
+          // 2. 侧壁扫描环 (使用中心差分求精确解析外法线)
+          const sideStart = positions.length / 3;
+          const eps = 1e-4;
+          for (let rIdx = 0; rIdx <= rings; rIdx++) {
+            const t = rIdx / rings;
+            const cur = profile(t);
+            const prev = profile(Math.max(0, t - eps));
+            const next = profile(Math.min(1, t + eps));
+            const dr = next.r - prev.r;
+            const dy = next.y - prev.y;
+            // 切向量 (dr, dy) -> 外法线 (dy, -dr)
+            const nLen = Math.hypot(dy, -dr) || 1;
+            const nr = dy / nLen;
+            const ny = -dr / nLen;
+
+            for (let s = 0; s <= sectors; s++) {
+              const phi = (s / sectors) * Math.PI * 2;
+              const c = Math.cos(phi),
+                sn = Math.sin(phi);
+              positions.push(cur.r * c, cur.y, cur.r * sn);
+              normals.push(nr * c, ny, nr * sn);
+            }
+          }
+
+          const stride = sectors + 1;
+          for (let rIdx = 0; rIdx < rings; rIdx++) {
+            for (let s = 0; s < sectors; s++) {
+              const a = sideStart + rIdx * stride + s;
+              const b = sideStart + (rIdx + 1) * stride + s;
+              const c = sideStart + (rIdx + 1) * stride + s + 1;
+              const d = sideStart + rIdx * stride + s + 1;
+              indices.push(a, d, b);
+              indices.push(b, d, c);
+            }
+          }
+
+          // 3. 顶部封盖
+          const topRingStart = positions.length / 3;
+          const pTop = profile(1);
+          for (let s = 0; s <= sectors; s++) {
+            const phi = (s / sectors) * Math.PI * 2;
+            positions.push(pTop.r * Math.cos(phi), pTop.y, pTop.r * Math.sin(phi));
+            normals.push(0, 1, 0);
+          }
+          const topCenterIdx = positions.length / 3;
+          positions.push(0, 0.85, 0);
+          normals.push(0, 1, 0);
+          for (let s = 0; s < sectors; s++) {
+            indices.push(topCenterIdx, topRingStart + s + 1, topRingStart + s);
+          }
+
+          const posArr = new Float32Array(positions);
+          const normArr = new Float32Array(normals);
+          const idxArr = new Uint32Array(indices);
+          const centroid = computeVolumeCentroid(posArr, idxArr);
+
+          return {
+            positions: posArr,
+            normals: normArr,
+            indices: idxArr,
+            centroid,
+          };
+        }
+
+        /**
+         * 生成标准球体网格 (半径 0.72)
+         */
+        function createSphereMesh(radius = 0.72, rings = 48, sectors = 64) {
+          const positions = [];
+          const normals = [];
+          const indices = [];
+
+          for (let r = 0; r <= rings; r++) {
+            const v = r / rings;
+            const theta = v * Math.PI;
+            const sinT = Math.sin(theta),
+              cosT = Math.cos(theta);
+            for (let s = 0; s <= sectors; s++) {
+              const u = s / sectors;
+              const phi = u * Math.PI * 2;
+              const nx = sinT * Math.cos(phi);
+              const ny = cosT;
+              const nz = sinT * Math.sin(phi);
+              positions.push(radius * nx, radius * ny, radius * nz);
+              normals.push(nx, ny, nz);
+            }
+          }
+
+          const stride = sectors + 1;
+          for (let r = 0; r < rings; r++) {
+            for (let s = 0; s < sectors; s++) {
+              const a = r * stride + s;
+              const b = (r + 1) * stride + s;
+              const c = (r + 1) * stride + s + 1;
+              const d = r * stride + s + 1;
+              indices.push(a, b, d);
+              indices.push(b, c, d);
+            }
+          }
+
+          const posArr = new Float32Array(positions);
+          const normArr = new Float32Array(normals);
+          const idxArr = new Uint32Array(indices);
+          return {
+            positions: posArr,
+            normals: normArr,
+            indices: idxArr,
+            centroid: [0, 0, 0],
+          };
+        }
+
+        /**
+         * 生成三种包围中间体的半透明曲面与线框几何（居中于局部原点，严格完整包围目标）
+         * 参数统一：球体半径 R=1.18, 圆柱半径 R=0.96 & y∈[-1.08, 1.08], 正方体半边长 B=1.05
+         */
+        const PROXY_PARAMS = {
+          sphereR: 1.18,
+          cylR: 0.96,
+          cylYMin: -1.08,
+          cylYMax: 1.08,
+          cubeB: 1.05,
+        };
+
+        function createProxyVisualMesh(proxyType) {
+          const positions = [];
+          const normals = [];
+          const indices = [];
+          const linePositions = [];
+
+          if (proxyType === 'sphere') {
+            const R = PROXY_PARAMS.sphereR;
+            const rings = 24,
+              sectors = 36;
+            for (let r = 0; r <= rings; r++) {
+              const theta = (r / rings) * Math.PI;
+              for (let s = 0; s <= sectors; s++) {
+                const phi = (s / sectors) * Math.PI * 2;
+                const nx = Math.sin(theta) * Math.cos(phi);
+                const ny = Math.cos(theta);
+                const nz = Math.sin(theta) * Math.sin(phi);
+                positions.push(R * nx, R * ny, R * nz);
+                normals.push(nx, ny, nz);
+              }
+            }
+            const stride = sectors + 1;
+            for (let r = 0; r < rings; r++) {
+              for (let s = 0; s < sectors; s++) {
+                const a = r * stride + s,
+                  b = (r + 1) * stride + s;
+                const c = (r + 1) * stride + s + 1,
+                  d = r * stride + s + 1;
+                indices.push(a, b, d, b, c, d);
+                if (r % 4 === 0)
+                  linePositions.push(
+                    positions[a * 3],
+                    positions[a * 3 + 1],
+                    positions[a * 3 + 2],
+                    positions[d * 3],
+                    positions[d * 3 + 1],
+                    positions[d * 3 + 2],
+                  );
+                if (s % 4 === 0)
+                  linePositions.push(
+                    positions[a * 3],
+                    positions[a * 3 + 1],
+                    positions[a * 3 + 2],
+                    positions[b * 3],
+                    positions[b * 3 + 1],
+                    positions[b * 3 + 2],
+                  );
+              }
+            }
+          } else if (proxyType === 'cylinder') {
+            // 圆柱体仅参数化侧面
+            const R = PROXY_PARAMS.cylR;
+            const y0 = PROXY_PARAMS.cylYMin,
+              y1 = PROXY_PARAMS.cylYMax;
+            const rings = 12,
+              sectors = 40;
+            for (let r = 0; r <= rings; r++) {
+              const y = y0 + (r / rings) * (y1 - y0);
+              for (let s = 0; s <= sectors; s++) {
+                const phi = (s / sectors) * Math.PI * 2;
+                const nx = Math.cos(phi),
+                  nz = Math.sin(phi);
+                positions.push(R * nx, y, R * nz);
+                normals.push(nx, 0, nz);
+              }
+            }
+            const stride = sectors + 1;
+            for (let r = 0; r < rings; r++) {
+              for (let s = 0; s < sectors; s++) {
+                const a = r * stride + s,
+                  b = (r + 1) * stride + s;
+                const c = (r + 1) * stride + s + 1,
+                  d = r * stride + s + 1;
+                indices.push(a, d, b, b, d, c);
+                if (r === 0 || r === rings - 1 || r % 3 === 0) {
+                  const rowIdx = r === rings - 1 ? b : a;
+                  const rowNext = r === rings - 1 ? c : d;
+                  linePositions.push(
+                    positions[rowIdx * 3],
+                    positions[rowIdx * 3 + 1],
+                    positions[rowIdx * 3 + 2],
+                    positions[rowNext * 3],
+                    positions[rowNext * 3 + 1],
+                    positions[rowNext * 3 + 2],
+                  );
+                }
+                if (s % 5 === 0) {
+                  linePositions.push(
+                    positions[a * 3],
+                    positions[a * 3 + 1],
+                    positions[a * 3 + 2],
+                    positions[b * 3],
+                    positions[b * 3 + 1],
+                    positions[b * 3 + 2],
+                  );
+                }
+              }
+            }
+          } else {
+            // 正方体半边长 B
+            const B = PROXY_PARAMS.cubeB;
+            const faces = [
+              {
+                n: [1, 0, 0],
+                pts: [
+                  [B, -B, B],
+                  [B, -B, -B],
+                  [B, B, -B],
+                  [B, B, B],
+                ],
+              },
+              {
+                n: [-1, 0, 0],
+                pts: [
+                  [-B, -B, -B],
+                  [-B, -B, B],
+                  [-B, B, B],
+                  [-B, B, -B],
+                ],
+              },
+              {
+                n: [0, 1, 0],
+                pts: [
+                  [-B, B, B],
+                  [B, B, B],
+                  [B, B, -B],
+                  [-B, B, -B],
+                ],
+              },
+              {
+                n: [0, -1, 0],
+                pts: [
+                  [-B, -B, -B],
+                  [B, -B, -B],
+                  [B, -B, B],
+                  [-B, -B, B],
+                ],
+              },
+              {
+                n: [0, 0, 1],
+                pts: [
+                  [-B, -B, B],
+                  [B, -B, B],
+                  [B, B, B],
+                  [-B, B, B],
+                ],
+              },
+              {
+                n: [0, 0, -1],
+                pts: [
+                  [B, -B, -B],
+                  [-B, -B, -B],
+                  [-B, B, -B],
+                  [B, B, -B],
+                ],
+              },
+            ];
+            faces.forEach((f, fIdx) => {
+              const base = fIdx * 4;
+              f.pts.forEach((p) => {
+                positions.push(...p);
+                normals.push(...f.n);
+              });
+              indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+              for (let k = 0; k < 4; k++) {
+                const pA = f.pts[k],
+                  pB = f.pts[(k + 1) % 4];
+                linePositions.push(...pA, ...pB);
+              }
+            });
+          }
+
+          return {
+            positions: new Float32Array(positions),
+            normals: new Float32Array(normals),
+            indices: new Uint32Array(indices),
+            linePositions: new Float32Array(linePositions),
+          };
+        }
+
+        // =========================================================================
+        // 4. CPU 与 GPU 完全同源的两步映射核心算法 (O-映射 + S-映射)
+        // =========================================================================
+
+        const PI = Math.PI;
+        const TWO_PI = Math.PI * 2.0;
+
+        function fract(x) {
+          return x - Math.floor(x);
+        }
+
+        /**
+         * S-映射：给定中间体对应点 Q (相对于中心 C 的坐标) 与命中面ID，计算 (u, v)
+         */
+        function computeSMapping(proxyType, relQ, faceId) {
+          const [qx, qy, qz] = relQ;
+          if (proxyType === 'sphere') {
+            const R = PROXY_PARAMS.sphereR;
+            const u = fract(Math.atan2(qz, qx) / TWO_PI);
+            const v = (Math.asin(clamp(qy / R, -1.0, 1.0)) + PI * 0.5) / PI;
+            const isPole = Math.abs(Math.abs(qy / R) - 1.0) < 1e-4;
+            return { u, v, note: isPole ? '极点处经度不唯一，已使用固定 u' : '' };
+          }
+          if (proxyType === 'cylinder') {
+            const u = fract(Math.atan2(qz, qx) / TWO_PI);
+            const v = (qy - PROXY_PARAMS.cylYMin) / (PROXY_PARAMS.cylYMax - PROXY_PARAMS.cylYMin);
+            return { u, v, note: '' };
+          }
+          // 正方体：按面确定局部水平/竖直轴 (固定优先级: 0:+X, 1:-X, 2:+Y, 3:-Y, 4:+Z, 5:-Z)
+          const B = PROXY_PARAMS.cubeB;
+          let fid = faceId;
+          if (fid < 0) {
+            const ax = Math.abs(qx),
+              ay = Math.abs(qy),
+              az = Math.abs(qz);
+            if (ax >= ay && ax >= az) fid = qx >= 0 ? 0 : 1;
+            else if (ay >= ax && ay >= az) fid = qy >= 0 ? 2 : 3;
+            else fid = qz >= 0 ? 4 : 5;
+          }
+          let u = 0.5,
+            v = 0.5;
+          if (fid === 0) {
+            u = (-qz / B + 1) * 0.5;
+            v = (qy / B + 1) * 0.5;
+          } // +X
+          else if (fid === 1) {
+            u = (qz / B + 1) * 0.5;
+            v = (qy / B + 1) * 0.5;
+          } // -X
+          else if (fid === 2) {
+            u = (qx / B + 1) * 0.5;
+            v = (-qz / B + 1) * 0.5;
+          } // +Y
+          else if (fid === 3) {
+            u = (qx / B + 1) * 0.5;
+            v = (qz / B + 1) * 0.5;
+          } // -Y
+          else if (fid === 4) {
+            u = (qx / B + 1) * 0.5;
+            v = (qy / B + 1) * 0.5;
+          } // +Z
+          else {
+            u = (-qx / B + 1) * 0.5;
+            v = (qy / B + 1) * 0.5;
+          } // -Z
+          return { u: clamp(u, 0, 1), v: clamp(v, 0, 1), faceId: fid, note: '' };
+        }
+
+        /**
+         * 精确射线与中间体求交
+         */
+        function intersectProxyRay(proxyType, rayOrigin, rayDir, centerC) {
+          const ro = Vec3.sub(rayOrigin, centerC); // 相对中心 C 的射线起点
+          const rd = rayDir;
+
+          if (proxyType === 'sphere') {
+            const R = PROXY_PARAMS.sphereR;
+            const b = Vec3.dot(ro, rd);
+            const c = Vec3.dot(ro, ro) - R * R;
+            const disc = b * b - c;
+            if (disc < 0) return { valid: false, reason: '射线未与球体相交' };
+            const sqrtD = Math.sqrt(disc);
+            let t = -b - sqrtD;
+            if (t <= 1e-5) t = -b + sqrtD;
+            if (t <= 1e-5) return { valid: false, reason: '无正方向交点' };
+            const relQ = Vec3.add(ro, Vec3.scale(rd, t));
+            return {
+              valid: true,
+              pointQ: Vec3.add(centerC, relQ),
+              relQ,
+              faceId: 0,
+              regionName: '球体表面',
+            };
+          }
+
+          if (proxyType === 'cylinder') {
+            // 有限高圆柱侧面求交：先求无限圆柱面 t，若射线在到达侧面之前先穿过 yMin/yMax 端盖，则判为无有效侧面对应
+            const R = PROXY_PARAMS.cylR;
+            const yMin = PROXY_PARAMS.cylYMin;
+            const yMax = PROXY_PARAMS.cylYMax;
+
+            // 检查到达上下端盖平面所需参数 tCap
+            let tCap = Infinity;
+            if (Math.abs(rd[1]) > 1e-7) {
+              const t1 = (yMin - ro[1]) / rd[1];
+              const t2 = (yMax - ro[1]) / rd[1];
+              if (t1 > 1e-5) tCap = Math.min(tCap, t1);
+              if (t2 > 1e-5) tCap = Math.min(tCap, t2);
+            }
+
+            const a = rd[0] * rd[0] + rd[2] * rd[2];
+            if (a < 1e-8) {
+              return { valid: false, reason: '射线平行于圆柱轴线，无有效侧面对应' };
+            }
+            const b = 2.0 * (ro[0] * rd[0] + ro[2] * rd[2]);
+            const c = ro[0] * ro[0] + ro[2] * ro[2] - R * R;
+            const disc = b * b - 4.0 * a * c;
+            if (disc < 0) return { valid: false, reason: '射线未命中圆柱侧面' };
+
+            const sqrtD = Math.sqrt(disc);
+            let tSide = (-b - sqrtD) / (2.0 * a);
+            if (tSide <= 1e-5) tSide = (-b + sqrtD) / (2.0 * a);
+            if (tSide <= 1e-5) return { valid: false, reason: '无正方向侧面交点' };
+
+            const hitY = ro[1] + tSide * rd[1];
+            // 若交点高度超出 [yMin, yMax]，或射线更早击中上下端盖，按规范禁止代入侧面公式
+            if (hitY < yMin - 1e-5 || hitY > yMax + 1e-5 || tCap < tSide - 1e-5) {
+              return { valid: false, reason: '射线先到达端盖，无有效侧面对应' };
+            }
+
+            const relQ = Vec3.add(ro, Vec3.scale(rd, tSide));
+            return {
+              valid: true,
+              pointQ: Vec3.add(centerC, relQ),
+              relQ,
+              faceId: 0,
+              regionName: '圆柱体 · 侧面',
+            };
+          }
+
+          // 正方体：Slab 射线-AABB 精确求交
+          const B = PROXY_PARAMS.cubeB;
+          let tNear = -Infinity;
+          let tFar = Infinity;
+          let nearFace = -1;
+          let farFace = -1;
+
+          for (let axis = 0; axis < 3; axis++) {
+            if (Math.abs(rd[axis]) < 1e-8) {
+              if (ro[axis] < -B || ro[axis] > B) {
+                return { valid: false, reason: '射线位于包围盒外部且平行于边界' };
+              }
+            } else {
+              const invD = 1.0 / rd[axis];
+              let t1 = (-B - ro[axis]) * invD;
+              let t2 = (B - ro[axis]) * invD;
+              let f1 = axis * 2 + 1; // -X, -Y, -Z
+              let f2 = axis * 2; // +X, +Y, +Z
+              if (t1 > t2) {
+                [t1, t2] = [t2, t1];
+                [f1, f2] = [f2, f1];
+              }
+              if (t1 > tNear) {
+                tNear = t1;
+                nearFace = f1;
+              }
+              if (t2 < tFar) {
+                tFar = t2;
+                farFace = f2;
+              }
+              if (tNear > tFar) return { valid: false, reason: '射线未与正方体相交' };
+            }
+          }
+
+          let tHit = tNear;
+          let hitFace = nearFace;
+          if (tHit <= 1e-5) {
+            tHit = tFar;
+            hitFace = farFace;
+          }
+          if (tHit <= 1e-5) return { valid: false, reason: '无有效正向正方体交点' };
+
+          const relQ = Vec3.add(ro, Vec3.scale(rd, tHit));
+          const FACE_NAMES = [
+            '正方体 +X面',
+            '正方体 -X面',
+            '正方体 +Y面',
+            '正方体 -Y面',
+            '正方体 +Z面',
+            '正方体 -Z面',
+          ];
+          return {
+            valid: true,
+            pointQ: Vec3.add(centerC, relQ),
+            relQ,
+            faceId: hitFace,
+            regionName: FACE_NAMES[hitFace] || '正方体表面',
+          };
+        }
+
+        /**
+         * 完整执行两步中间体映射 (CPU 端计算，供选中点 P 面板显示与左栏标记)
+         */
+        function evaluateTwoStepMapping(surfacePoint, interpNormal, centerC, proxyType, oMapType) {
+          const relP = Vec3.sub(surfacePoint, centerC);
+
+          // 1. O-映射：求中间体对应点 Q
+          let hitRes = null;
+          let usedDir = [0, 0, 1];
+          let rayStart = surfacePoint;
+
+          if (oMapType === 'centroid') {
+            // A. 参考中心 / 体积质心射线：起点 C，方向 P - C
+            const len = Vec3.len(relP);
+            if (len < 1e-5) {
+              return { valid: false, reason: 'P 与参考中心 C 过近，方向未定义' };
+            }
+            usedDir = Vec3.scale(relP, 1.0 / len);
+            rayStart = centerC;
+            hitRes = intersectProxyRay(proxyType, centerC, usedDir, centerC);
+          } else if (oMapType === 'objNormal') {
+            // B. 物体表面法线：起点 P，方向归一化插值法线 N
+            usedDir = Vec3.normalize(interpNormal);
+            rayStart = surfacePoint;
+            hitRes = intersectProxyRay(proxyType, surfacePoint, usedDir, centerC);
+          } else {
+            // C. 中间体法线：寻找中间体点 Q，使 Q 的法线所在直线经过 P
+            if (proxyType === 'sphere') {
+              const len = Vec3.len(relP);
+              if (len < 1e-5) return { valid: false, reason: 'P 位于球心，径向法线不唯一' };
+              usedDir = Vec3.scale(relP, 1.0 / len);
+              const relQ = Vec3.scale(usedDir, PROXY_PARAMS.sphereR);
+              hitRes = {
+                valid: true,
+                pointQ: Vec3.add(centerC, relQ),
+                relQ,
+                faceId: 0,
+                regionName: '球体表面',
+              };
+            } else if (proxyType === 'cylinder') {
+              // Q 与 P 具有相同高度 y，沿水平径向取圆柱侧面点
+              const rXZ = Math.hypot(relP[0], relP[2]);
+              if (rXZ < 1e-5)
+                return { valid: false, reason: 'P 位于圆柱中心轴上，水平径向法线未定义' };
+              if (relP[1] < PROXY_PARAMS.cylYMin || relP[1] > PROXY_PARAMS.cylYMax) {
+                return { valid: false, reason: '高度超出圆柱侧面范围，无有效侧面对应' };
+              }
+              usedDir = [relP[0] / rXZ, 0.0, relP[2] / rXZ];
+              const relQ = [
+                usedDir[0] * PROXY_PARAMS.cylR,
+                relP[1],
+                usedDir[2] * PROXY_PARAMS.cylR,
+              ];
+              hitRes = {
+                valid: true,
+                pointQ: Vec3.add(centerC, relQ),
+                relQ,
+                faceId: 0,
+                regionName: '圆柱体 · 侧面',
+              };
+            } else {
+              // 正方体：将 P 正交投影到六个面，按距离最小选择（固定面优先级：+X, -X, +Y, -Y, +Z, -Z）
+              const B = PROXY_PARAMS.cubeB;
+              const candidates = [
+                {
+                  faceId: 0,
+                  name: '正方体 +X面',
+                  relQ: [B, clamp(relP[1], -B, B), clamp(relP[2], -B, B)],
+                  n: [1, 0, 0],
+                },
+                {
+                  faceId: 1,
+                  name: '正方体 -X面',
+                  relQ: [-B, clamp(relP[1], -B, B), clamp(relP[2], -B, B)],
+                  n: [-1, 0, 0],
+                },
+                {
+                  faceId: 2,
+                  name: '正方体 +Y面',
+                  relQ: [clamp(relP[0], -B, B), B, clamp(relP[2], -B, B)],
+                  n: [0, 1, 0],
+                },
+                {
+                  faceId: 3,
+                  name: '正方体 -Y面',
+                  relQ: [clamp(relP[0], -B, B), -B, clamp(relP[2], -B, B)],
+                  n: [0, -1, 0],
+                },
+                {
+                  faceId: 4,
+                  name: '正方体 +Z面',
+                  relQ: [clamp(relP[0], -B, B), clamp(relP[1], -B, B), B],
+                  n: [0, 0, 1],
+                },
+                {
+                  faceId: 5,
+                  name: '正方体 -Z面',
+                  relQ: [clamp(relP[0], -B, B), clamp(relP[1], -B, B), -B],
+                  n: [0, 0, -1],
+                },
+              ];
+              let best = candidates[0];
+              let bestDist = Infinity;
+              for (const c of candidates) {
+                const d = Vec3.len(Vec3.sub(relP, c.relQ));
+                if (d < bestDist - 1e-6) {
+                  bestDist = d;
+                  best = c;
+                }
+              }
+              usedDir = best.n;
+              hitRes = {
+                valid: true,
+                pointQ: Vec3.add(centerC, best.relQ),
+                relQ: best.relQ,
+                faceId: best.faceId,
+                regionName: best.name,
+              };
+            }
+          }
+
+          if (!hitRes || !hitRes.valid) {
+            return {
+              valid: false,
+              reason: (hitRes && hitRes.reason) || '无有效中间体交点',
+              usedDir,
+              rayStart,
+            };
+          }
+
+          // 2. S-映射：从中间体点 Q 计算 (u, v)
+          const sRes = computeSMapping(proxyType, hitRes.relQ, hitRes.faceId);
+
+          return {
+            valid: true,
+            pointQ: hitRes.pointQ,
+            relQ: hitRes.relQ,
+            usedDir,
+            rayStart,
+            regionName: hitRes.regionName,
+            u: sRes.u,
+            v: sRes.v,
+            note: sRes.note,
+          };
+        }
+
+        // =========================================================================
+        // 5. WebGL2 着色器源码（逐片元执行完全同源的 O-映射 + S-映射）
+        // =========================================================================
+        const VS_SOURCE = `#version 300 es
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec3 aNormal;
+
+uniform mat4 uModel;
+uniform mat4 uView;
+uniform mat4 uProjection;
+
+out vec3 vLocalPos;
+out vec3 vLocalNormal;
+
+void main() {
+    vLocalPos = aPosition;
+    vLocalNormal = aNormal;
+    gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+}`;
+
+        const FS_SOURCE = `#version 300 es
+precision highp float;
+
+in vec3 vLocalPos;
+in vec3 vLocalNormal;
+
+uniform sampler2D uTexture;
+uniform int uRenderPass;    // 0: 目标物体逐片元中间体贴图, 1: 半透明中间体, 2: 纯色线框/射线
+uniform int uProxyType;     // 0: 圆柱体(侧面), 1: 球体, 2: 正方体
+uniform int uOMapType;      // 0: 质心射线, 1: 物体表面法线, 2: 中间体法线
+uniform vec3 uCentroid;
+uniform vec4 uSolidColor;
+
+layout(location = 0) out vec4 outColor;
+
+const float PI = 3.14159265359;
+const float TWO_PI = 6.28318530718;
+const float SPHERE_R = 1.18;
+const float CYL_R = 0.96;
+const float CYL_YMIN = -1.08;
+const float CYL_YMAX = 1.08;
+const float CUBE_B = 1.05;
+
+// 与 CPU 侧完全同源的射线-中间体求交
+bool intersectProxy(vec3 rayOrigin, vec3 rayDir, out vec3 relQ, out int faceId) {
+    vec3 ro = rayOrigin - uCentroid;
+    relQ = vec3(0.0);
+    faceId = 0;
+
+    if (uProxyType == 1) { // 球体
+        float b = dot(ro, rayDir);
+        float c = dot(ro, ro) - SPHERE_R * SPHERE_R;
+        float disc = b * b - c;
+        if (disc < 0.0) return false;
+        float s = sqrt(disc);
+        float t = -b - s;
+        if (t <= 1e-5) t = -b + s;
+        if (t <= 1e-5) return false;
+        relQ = ro + rayDir * t;
+        return true;
+    }
+
+    if (uProxyType == 0) { // 圆柱体仅侧面
+        float tCap = 1e20;
+        if (abs(rayDir.y) > 1e-7) {
+            float t1 = (CYL_YMIN - ro.y) / rayDir.y;
+            float t2 = (CYL_YMAX - ro.y) / rayDir.y;
+            if (t1 > 1e-5) tCap = min(tCap, t1);
+            if (t2 > 1e-5) tCap = min(tCap, t2);
+        }
+        float a = dot(rayDir.xz, rayDir.xz);
+        if (a < 1e-8) return false;
+        float b = 2.0 * dot(ro.xz, rayDir.xz);
+        float c = dot(ro.xz, ro.xz) - CYL_R * CYL_R;
+        float disc = b * b - 4.0 * a * c;
+        if (disc < 0.0) return false;
+        float s = sqrt(disc);
+        float tSide = (-b - s) / (2.0 * a);
+        if (tSide <= 1e-5) tSide = (-b + s) / (2.0 * a);
+        if (tSide <= 1e-5) return false;
+        float hitY = ro.y + tSide * rayDir.y;
+        if (hitY < CYL_YMIN - 1e-5 || hitY > CYL_YMAX + 1e-5 || tCap < tSide - 1e-5) {
+            return false;
+        }
+        relQ = ro + rayDir * tSide;
+        return true;
+    }
+
+    // 正方体 Slab 求交
+    float tNear = -1e20;
+    float tFar = 1e20;
+    int nearF = 0;
+    int farF = 0;
+    for (int axis = 0; axis < 3; axis++) {
+        float o = ro[axis];
+        float d = rayDir[axis];
+        if (abs(d) < 1e-8) {
+            if (o < -CUBE_B || o > CUBE_B) return false;
+        } else {
+            float invD = 1.0 / d;
+            float t1 = (-CUBE_B - o) * invD;
+            float t2 = ( CUBE_B - o) * invD;
+            int f1 = axis * 2 + 1;
+            int f2 = axis * 2;
+            if (t1 > t2) {
+                float tmpT = t1; t1 = t2; t2 = tmpT;
+                int tmpF = f1; f1 = f2; f2 = tmpF;
+            }
+            if (t1 > tNear) { tNear = t1; nearF = f1; }
+            if (t2 < tFar)  { tFar = t2;  farF = f2; }
+            if (tNear > tFar) return false;
+        }
+    }
+    float tHit = tNear;
+    faceId = nearF;
+    if (tHit <= 1e-5) {
+        tHit = tFar;
+        faceId = farF;
+    }
+    if (tHit <= 1e-5) return false;
+    relQ = ro + rayDir * tHit;
+    return true;
+}
+
+vec2 computeSMapping(vec3 relQ, int faceId) {
+    if (uProxyType == 1) { // 球体
+        float u = fract(atan(relQ.z, relQ.x) / TWO_PI);
+        float v = (asin(clamp(relQ.y / SPHERE_R, -1.0, 1.0)) + PI * 0.5) / PI;
+        return vec2(u, v);
+    }
+    if (uProxyType == 0) { // 圆柱侧面
+        float u = fract(atan(relQ.z, relQ.x) / TWO_PI);
+        float v = (relQ.y - CYL_YMIN) / (CYL_YMAX - CYL_YMIN);
+        return vec2(u, v);
+    }
+    // 正方体六面局部 UV
+    if (faceId == 0) return vec2((-relQ.z / CUBE_B + 1.0) * 0.5, ( relQ.y / CUBE_B + 1.0) * 0.5);
+    if (faceId == 1) return vec2(( relQ.z / CUBE_B + 1.0) * 0.5, ( relQ.y / CUBE_B + 1.0) * 0.5);
+    if (faceId == 2) return vec2(( relQ.x / CUBE_B + 1.0) * 0.5, (-relQ.z / CUBE_B + 1.0) * 0.5);
+    if (faceId == 3) return vec2(( relQ.x / CUBE_B + 1.0) * 0.5, ( relQ.z / CUBE_B + 1.0) * 0.5);
+    if (faceId == 4) return vec2(( relQ.x / CUBE_B + 1.0) * 0.5, ( relQ.y / CUBE_B + 1.0) * 0.5);
+    return vec2((-relQ.x / CUBE_B + 1.0) * 0.5, ( relQ.y / CUBE_B + 1.0) * 0.5);
+}
+
+void main() {
+    if (uRenderPass == 2) {
+        outColor = uSolidColor;
+        return;
+    }
+
+    if (uRenderPass == 1) {
+        // 半透明中间体淡青蓝着色，带轻微边缘轮廓提示
+        vec3 N = normalize(vLocalNormal);
+        float shade = 0.85 + 0.15 * abs(N.y);
+        outColor = vec4(vec3(0.067, 0.529, 0.608) * shade, uSolidColor.a);
+        return;
+    }
+
+    // uRenderPass == 0: 逐片元两步中间体映射
+    vec3 relP = vLocalPos - uCentroid;
+    vec3 relQ = vec3(0.0);
+    int faceId = 0;
+    bool valid = false;
+
+    if (uOMapType == 0) {
+        // 质心射线
+        float l = length(relP);
+        if (l > 1e-5) {
+            valid = intersectProxy(uCentroid, relP / l, relQ, faceId);
+        }
+    } else if (uOMapType == 1) {
+        // 物体归一化插值法线
+        vec3 N = normalize(vLocalNormal);
+        valid = intersectProxy(vLocalPos, N, relQ, faceId);
+    } else {
+        // 中间体法线
+        if (uProxyType == 1) {
+            float l = length(relP);
+            if (l > 1e-5) { relQ = (relP / l) * SPHERE_R; valid = true; }
+        } else if (uProxyType == 0) {
+            float rXZ = length(relP.xz);
+            if (rXZ > 1e-5 && relP.y >= CYL_YMIN && relP.y <= CYL_YMAX) {
+                relQ = vec3((relP.x / rXZ) * CYL_R, relP.y, (relP.z / rXZ) * CYL_R);
+                valid = true;
+            }
+        } else {
+            // 正方体正交投影最近面
+            vec3 c0 = vec3( CUBE_B, clamp(relP.y, -CUBE_B, CUBE_B), clamp(relP.z, -CUBE_B, CUBE_B));
+            vec3 c1 = vec3(-CUBE_B, clamp(relP.y, -CUBE_B, CUBE_B), clamp(relP.z, -CUBE_B, CUBE_B));
+            vec3 c2 = vec3(clamp(relP.x, -CUBE_B, CUBE_B),  CUBE_B, clamp(relP.z, -CUBE_B, CUBE_B));
+            vec3 c3 = vec3(clamp(relP.x, -CUBE_B, CUBE_B), -CUBE_B, clamp(relP.z, -CUBE_B, CUBE_B));
+            vec3 c4 = vec3(clamp(relP.x, -CUBE_B, CUBE_B), clamp(relP.y, -CUBE_B, CUBE_B),  CUBE_B);
+            vec3 c5 = vec3(clamp(relP.x, -CUBE_B, CUBE_B), clamp(relP.y, -CUBE_B, CUBE_B), -CUBE_B);
+
+            vec3 bestQ = c0; float bestD = distance(relP, c0); faceId = 0;
+            float d1 = distance(relP, c1); if (d1 < bestD - 1e-6) { bestD = d1; bestQ = c1; faceId = 1; }
+            float d2 = distance(relP, c2); if (d2 < bestD - 1e-6) { bestD = d2; bestQ = c2; faceId = 2; }
+            float d3 = distance(relP, c3); if (d3 < bestD - 1e-6) { bestD = d3; bestQ = c3; faceId = 3; }
+            float d4 = distance(relP, c4); if (d4 < bestD - 1e-6) { bestD = d4; bestQ = c4; faceId = 4; }
+            float d5 = distance(relP, c5); if (d5 < bestD - 1e-6) { bestD = d5; bestQ = c5; faceId = 5; }
+            relQ = bestQ;
+            valid = true;
+        }
+    }
+
+    if (!valid) {
+        // 无有效对应时，显示琥珀色条纹占位提醒，不沿用无效 UV
+        float stripe = step(0.5, fract((vLocalPos.x + vLocalPos.y) * 14.0));
+        vec3 warnCol = mix(vec3(0.99, 0.94, 0.78), vec3(0.88, 0.52, 0.06), stripe * 0.45);
+        outColor = vec4(warnCol, 1.0);
+        return;
+    }
+
+    vec2 uv = computeSMapping(relQ, faceId);
+    vec3 texRgb = texture(uTexture, uv).rgb;
+    outColor = vec4(texRgb, 1.0);
+}`;
+
+        document.getElementById('shader-source-viewer').textContent = FS_SOURCE;
+
+        // =========================================================================
+        // 6. 模式一状态与 WebGL2 初始化
+        // =========================================================================
+        const m1State = {
+          target: 'vase', // 'vase' | 'sphere'
+          proxy: 'cylinder', // 'cylinder' | 'sphere' | 'cube'
+          oMap: 'centroid', // 'centroid' | 'objNormal' | 'proxyNormal'
+          texStyle: 'grid', // 'grid' | 'checker'
+          proxyAlpha: 0.24,
+          showWire: false,
+          showRay: true,
+          camera: { yaw: 0.48, pitch: 0.28, dist: 3.65 },
+          // 当前选中表面点 P (局部坐标与对应三角形索引)
+          pickedPoint: [0.0, 0.28, 0.38],
+          pickedNormal: [0.0, 0.15, 0.98],
+        };
+
+        const meshes = {
+          vase: createClosedVaseMesh(),
+          sphere: createSphereMesh(),
+          proxies: {
+            cylinder: createProxyVisualMesh('cylinder'),
+            sphere: createProxyVisualMesh('sphere'),
+            cube: createProxyVisualMesh('cube'),
+          },
+        };
+
+        // 初始化默认花瓶表面上的一个有效表面点
+        function resetDefaultPickPoint() {
+          const m = meshes[m1State.target];
+          // 寻找最靠近前上方 (0, 0.25, 1.0) 的三角形重心作为初始检查点 P
+          let bestP = [0, 0, 0.72];
+          let bestN = [0, 0, 1];
+          let bestScore = -Infinity;
+          for (let i = 0; i < m.indices.length; i += 3) {
+            const i0 = m.indices[i] * 3,
+              i1 = m.indices[i + 1] * 3,
+              i2 = m.indices[i + 2] * 3;
+            const cx = (m.positions[i0] + m.positions[i1] + m.positions[i2]) / 3;
+            const cy = (m.positions[i0 + 1] + m.positions[i1 + 1] + m.positions[i2 + 1]) / 3;
+            const cz = (m.positions[i0 + 2] + m.positions[i1 + 2] + m.positions[i2 + 2]) / 3;
+            const score = cz * 1.2 + cy * 0.4 - Math.abs(cx) * 0.8;
+            if (score > bestScore && cy > 0.1 && cy < 0.45 && cz > 0.2) {
+              bestScore = score;
+              bestP = [cx, cy, cz];
+              bestN = Vec3.normalize([
+                m.normals[i0] + m.normals[i1] + m.normals[i2],
+                m.normals[i0 + 1] + m.normals[i1 + 1] + m.normals[i2 + 1],
+                m.normals[i0 + 2] + m.normals[i1 + 2] + m.normals[i2 + 2],
+              ]);
+            }
+          }
+          m1State.pickedPoint = bestP;
+          m1State.pickedNormal = bestN;
+        }
+        resetDefaultPickPoint();
+
+        const m1GlCanvas = document.getElementById('m1-gl-canvas');
+        const gl = m1GlCanvas.getContext('webgl2', { antialias: true, alpha: false });
+        let glCtx = null;
+        let m1TexBytes = buildTextureData(m1State.texStyle);
+
+        function setupWebGL2() {
+          if (!gl) {
+            document.getElementById('gl-fallback-box').style.display = 'flex';
+            return;
+          }
+          try {
+            const compile = (type, src) => {
+              const s = gl.createShader(type);
+              gl.shaderSource(s, src);
+              gl.compileShader(s);
+              if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+                throw new Error(gl.getShaderInfoLog(s));
+              return s;
+            };
+            const prog = gl.createProgram();
+            gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS_SOURCE));
+            gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS_SOURCE));
+            gl.linkProgram(prog);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+              throw new Error(gl.getProgramInfoLog(prog));
+
+            const uploadMeshVao = (meshObj) => {
+              const vao = gl.createVertexArray();
+              gl.bindVertexArray(vao);
+              const pb = gl.createBuffer();
+              gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+              gl.bufferData(gl.ARRAY_BUFFER, meshObj.positions, gl.STATIC_DRAW);
+              gl.enableVertexAttribArray(0);
+              gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+              const nb = gl.createBuffer();
+              gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+              gl.bufferData(gl.ARRAY_BUFFER, meshObj.normals, gl.STATIC_DRAW);
+              gl.enableVertexAttribArray(1);
+              gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+              const eb = gl.createBuffer();
+              gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
+              gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, meshObj.indices, gl.STATIC_DRAW);
+
+              let lineVao = null,
+                lineCount = 0;
+              if (meshObj.linePositions) {
+                lineVao = gl.createVertexArray();
+                gl.bindVertexArray(lineVao);
+                const lb = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, lb);
+                gl.bufferData(gl.ARRAY_BUFFER, meshObj.linePositions, gl.STATIC_DRAW);
+                gl.enableVertexAttribArray(0);
+                gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+                lineCount = meshObj.linePositions.length / 3;
+              }
+              gl.bindVertexArray(null);
+              return { vao, indexCount: meshObj.indices.length, lineVao, lineCount };
+            };
+
+            const dynLineVao = gl.createVertexArray();
+            gl.bindVertexArray(dynLineVao);
+            const dynLineBuf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, dynLineBuf);
+            gl.enableVertexAttribArray(0);
+            gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+            gl.bindVertexArray(null);
+
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.texImage2D(
+              gl.TEXTURE_2D,
+              0,
+              gl.RGBA,
+              TEX_N,
+              TEX_N,
+              0,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              m1TexBytes,
+            );
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+            glCtx = {
+              prog,
+              tex,
+              targetVaos: {
+                vase: uploadMeshVao(meshes.vase),
+                sphere: uploadMeshVao(meshes.sphere),
+              },
+              proxyVaos: {
+                cylinder: uploadMeshVao(meshes.proxies.cylinder),
+                sphere: uploadMeshVao(meshes.proxies.sphere),
+                cube: uploadMeshVao(meshes.proxies.cube),
+              },
+              dynLineVao,
+              dynLineBuf,
+              u: {
+                uModel: gl.getUniformLocation(prog, 'uModel'),
+                uView: gl.getUniformLocation(prog, 'uView'),
+                uProjection: gl.getUniformLocation(prog, 'uProjection'),
+                uTexture: gl.getUniformLocation(prog, 'uTexture'),
+                uRenderPass: gl.getUniformLocation(prog, 'uRenderPass'),
+                uProxyType: gl.getUniformLocation(prog, 'uProxyType'),
+                uOMapType: gl.getUniformLocation(prog, 'uOMapType'),
+                uCentroid: gl.getUniformLocation(prog, 'uCentroid'),
+                uSolidColor: gl.getUniformLocation(prog, 'uSolidColor'),
+              },
+            };
+          } catch (err) {
+            document.getElementById('gl-fallback-msg').textContent =
+              '着色器编译错误：' + err.message;
+            document.getElementById('gl-fallback-box').style.display = 'flex';
+          }
+        }
+
+        // 射线拾取目标物体表面点 P 与插值法线
+        function pickTargetSurface(clientX, clientY) {
+          const rect = m1GlCanvas.getBoundingClientRect();
+          const ndcX = ((clientX - rect.left) / rect.width) * 2.0 - 1.0;
+          const ndcY = 1.0 - ((clientY - rect.top) / rect.height) * 2.0;
+
+          const aspect = Math.max(0.1, rect.width / Math.max(1, rect.height));
+          const proj = Mat4.perspective((42 * PI) / 180, aspect, 0.1, 50.0);
+          const { yaw, pitch, dist } = m1State.camera;
+          const eye = [
+            dist * Math.cos(pitch) * Math.sin(yaw),
+            dist * Math.sin(pitch),
+            dist * Math.cos(pitch) * Math.cos(yaw),
+          ];
+          const view = Mat4.lookAt(eye, [0, 0, 0], [0, 1, 0]);
+          const invVp = Mat4.invert(Mat4.multiply(proj, view));
+          if (!invVp) return null;
+
+          const farPt = Mat4.transformPoint(invVp, [ndcX, ndcY, 1.0]);
+          const rayDir = Vec3.normalize(Vec3.sub(farPt, eye));
+
+          const m = meshes[m1State.target];
+          let bestT = Infinity;
+          let hitPos = null;
+          let hitNorm = null;
+
+          for (let i = 0; i < m.indices.length; i += 3) {
+            const i0 = m.indices[i],
+              i1 = m.indices[i + 1],
+              i2 = m.indices[i + 2];
+            const v0 = [m.positions[i0 * 3], m.positions[i0 * 3 + 1], m.positions[i0 * 3 + 2]];
+            const v1 = [m.positions[i1 * 3], m.positions[i1 * 3 + 1], m.positions[i1 * 3 + 2]];
+            const v2 = [m.positions[i2 * 3], m.positions[i2 * 3 + 1], m.positions[i2 * 3 + 2]];
+
+            const e1 = Vec3.sub(v1, v0);
+            const e2 = Vec3.sub(v2, v0);
+            const h = Vec3.cross(rayDir, e2);
+            const a = Vec3.dot(e1, h);
+            if (Math.abs(a) < 1e-6) continue;
+
+            const f = 1.0 / a;
+            const s = Vec3.sub(eye, v0);
+            const u = f * Vec3.dot(s, h);
+            if (u < 0 || u > 1) continue;
+
+            const q = Vec3.cross(s, e1);
+            const v = f * Vec3.dot(rayDir, q);
+            if (v < 0 || u + v > 1) continue;
+
+            const t = f * Vec3.dot(e2, q);
+            if (t > 0.05 && t < bestT) {
+              bestT = t;
+              const w = 1.0 - u - v;
+              hitPos = Vec3.add(eye, Vec3.scale(rayDir, t));
+              const n0 = [m.normals[i0 * 3], m.normals[i0 * 3 + 1], m.normals[i0 * 3 + 2]];
+              const n1 = [m.normals[i1 * 3], m.normals[i1 * 3 + 1], m.normals[i1 * 3 + 2]];
+              const n2 = [m.normals[i2 * 3], m.normals[i2 * 3 + 1], m.normals[i2 * 3 + 2]];
+              hitNorm = Vec3.normalize([
+                w * n0[0] + u * n1[0] + v * n2[0],
+                w * n0[1] + u * n1[1] + v * n2[1],
+                w * n0[2] + u * n1[2] + v * n2[2],
+              ]);
+            }
+          }
+          return hitPos ? { pos: hitPos, norm: hitNorm } : null;
+        }
+
+        // 模式一左栏：2D 纹理空间绘制
+        const m1UvCanvas = document.getElementById('m1-uv-canvas');
+        const m1UvCtx = m1UvCanvas.getContext('2d');
+
+        function renderMode1LeftUv(mapRes) {
+          const rect = m1UvCanvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          const W = Math.max(100, Math.round(rect.width * dpr));
+          const H = Math.max(100, Math.round(rect.height * dpr));
+          if (m1UvCanvas.width !== W || m1UvCanvas.height !== H) {
+            m1UvCanvas.width = W;
+            m1UvCanvas.height = H;
+          }
+
+          m1UvCtx.setTransform(1, 0, 0, 1, 0, 0);
+          m1UvCtx.clearRect(0, 0, W, H);
+
+          const padL = 44 * dpr,
+            padB = 38 * dpr,
+            padT = 20 * dpr,
+            padR = 20 * dpr;
+          const boxSize = Math.max(40, Math.min(W - padL - padR, H - padT - padB));
+          const bx = padL + (W - padL - padR - boxSize) * 0.5;
+          const by = padT + (H - padT - padB - boxSize) * 0.5;
+
+          // 绘制 8×8 纹素格子 (j=0 在最底行)
+          const cell = boxSize / TEX_N;
+          for (let j = 0; j < TEX_N; j++) {
+            for (let i = 0; i < TEX_N; i++) {
+              const idx = (j * TEX_N + i) * 4;
+              m1UvCtx.fillStyle = `rgb(${m1TexBytes[idx]}, ${m1TexBytes[idx + 1]}, ${m1TexBytes[idx + 2]})`;
+              const px = bx + i * cell;
+              const py = by + (TEX_N - 1 - j) * cell;
+              m1UvCtx.fillRect(px, py, cell, cell);
+              m1UvCtx.strokeStyle = 'rgba(89, 112, 131, 0.3)';
+              m1UvCtx.lineWidth = 1 * dpr;
+              m1UvCtx.strokeRect(px, py, cell, cell);
+            }
+          }
+
+          // 外框与坐标轴标签
+          m1UvCtx.strokeStyle = '#153653';
+          m1UvCtx.lineWidth = 2 * dpr;
+          m1UvCtx.strokeRect(bx, by, boxSize, boxSize);
+
+          m1UvCtx.fillStyle = '#153653';
+          m1UvCtx.font = `700 ${Math.round(14 * dpr)}px ui-monospace, monospace`;
+          m1UvCtx.fillText('0', bx - 14 * dpr, by + boxSize + 16 * dpr);
+          m1UvCtx.fillText('1 (u →)', bx + boxSize - 56 * dpr, by + boxSize + 18 * dpr);
+          m1UvCtx.fillText('1 (↑ v)', bx - 38 * dpr, by + 12 * dpr);
+
+          // 若采样有效，绘制青蓝采样落点十字标
+          if (mapRes.valid) {
+            const sx = bx + mapRes.u * boxSize;
+            const sy = by + (1.0 - mapRes.v) * boxSize;
+            const arm = 11 * dpr;
+
+            m1UvCtx.strokeStyle = '#FFFFFF';
+            m1UvCtx.lineWidth = 4 * dpr;
+            m1UvCtx.beginPath();
+            m1UvCtx.moveTo(sx - arm, sy);
+            m1UvCtx.lineTo(sx + arm, sy);
+            m1UvCtx.moveTo(sx, sy - arm);
+            m1UvCtx.lineTo(sx, sy + arm);
+            m1UvCtx.stroke();
+
+            m1UvCtx.strokeStyle = '#11879B';
+            m1UvCtx.lineWidth = 2.5 * dpr;
+            m1UvCtx.beginPath();
+            m1UvCtx.moveTo(sx - arm, sy);
+            m1UvCtx.lineTo(sx + arm, sy);
+            m1UvCtx.moveTo(sx, sy - arm);
+            m1UvCtx.lineTo(sx, sy + arm);
+            m1UvCtx.stroke();
+          }
+        }
+
+        // 叠加 2D 标注层（用于清晰展示局部中心 C、表面点 P、中间体点 Q 字母标签）
+        const m1Overlay = document.createElement('canvas');
+        m1Overlay.style.position = 'absolute';
+        m1Overlay.style.inset = '0';
+        m1Overlay.style.width = '100%';
+        m1Overlay.style.height = '100%';
+        m1Overlay.style.pointerEvents = 'none';
+        m1GlCanvas.parentElement.appendChild(m1Overlay);
+        const m1OvCtx = m1Overlay.getContext('2d');
+
+        function renderMode1Right3D(mapRes) {
+          const rect = m1GlCanvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          const W = Math.max(100, Math.round(rect.width * dpr));
+          const H = Math.max(100, Math.round(rect.height * dpr));
+          if (m1GlCanvas.width !== W || m1GlCanvas.height !== H) {
+            m1GlCanvas.width = W;
+            m1GlCanvas.height = H;
+          }
+          if (m1Overlay.width !== W || m1Overlay.height !== H) {
+            m1Overlay.width = W;
+            m1Overlay.height = H;
+          }
+
+          const aspect = W / H;
+          const proj = Mat4.perspective((42 * PI) / 180, aspect, 0.1, 50.0);
+          const { yaw, pitch, dist } = m1State.camera;
+          const eye = [
+            dist * Math.cos(pitch) * Math.sin(yaw),
+            dist * Math.sin(pitch),
+            dist * Math.cos(pitch) * Math.cos(yaw),
+          ];
+          const view = Mat4.lookAt(eye, [0, 0, 0], [0, 1, 0]);
+          const model = Mat4.identity();
+          const vp = Mat4.multiply(proj, view);
+          const centroid = meshes[m1State.target].centroid;
+
+          if (gl && glCtx) {
+            gl.viewport(0, 0, W, H);
+            gl.clearColor(0.973, 0.98, 0.988, 1.0);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.enable(gl.DEPTH_TEST);
+            gl.disable(gl.BLEND);
+
+            gl.useProgram(glCtx.prog);
+            gl.uniformMatrix4fv(glCtx.u.uModel, false, model);
+            gl.uniformMatrix4fv(glCtx.u.uView, false, view);
+            gl.uniformMatrix4fv(glCtx.u.uProjection, false, proj);
+            gl.uniform3fv(glCtx.u.uCentroid, centroid);
+
+            const proxyCode = m1State.proxy === 'cylinder' ? 0 : m1State.proxy === 'sphere' ? 1 : 2;
+            const oMapCode = m1State.oMap === 'centroid' ? 0 : m1State.oMap === 'objNormal' ? 1 : 2;
+            gl.uniform1i(glCtx.u.uProxyType, proxyCode);
+            gl.uniform1i(glCtx.u.uOMapType, oMapCode);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, glCtx.tex);
+            gl.uniform1i(glCtx.u.uTexture, 0);
+
+            // Pass 0: 不透明目标物体（逐片元执行 O-映射 + S-映射）
+            const targetVao = glCtx.targetVaos[m1State.target];
+            gl.uniform1i(glCtx.u.uRenderPass, 0);
+            gl.bindVertexArray(targetVao.vao);
+            gl.drawElements(gl.TRIANGLES, targetVao.indexCount, gl.UNSIGNED_INT, 0);
+
+            // 叠加线框（如果开启）
+            const proxyVao = glCtx.proxyVaos[m1State.proxy];
+            if (m1State.showWire && proxyVao.lineVao) {
+              gl.uniform1i(glCtx.u.uRenderPass, 2);
+              gl.uniform4f(glCtx.u.uSolidColor, 0.08, 0.35, 0.45, 1.0);
+              gl.bindVertexArray(proxyVao.lineVao);
+              gl.drawArrays(gl.LINES, 0, proxyVao.lineCount);
+            }
+
+            // 绘制对应射线 C->P->Q 或 P->Q
+            if (m1State.showRay) {
+              const lines = [];
+              if (mapRes.valid) {
+                if (m1State.oMap === 'centroid') {
+                  lines.push(...centroid, ...mapRes.pointQ);
+                } else {
+                  lines.push(...m1State.pickedPoint, ...mapRes.pointQ);
+                }
+              } else if (mapRes.usedDir) {
+                const endRay = Vec3.add(mapRes.rayStart, Vec3.scale(mapRes.usedDir, 1.45));
+                lines.push(...mapRes.rayStart, ...endRay);
+              }
+              if (lines.length > 0) {
+                gl.uniform1i(glCtx.u.uRenderPass, 2);
+                gl.uniform4f(
+                  glCtx.u.uSolidColor,
+                  mapRes.valid ? 0.067 : 0.85,
+                  mapRes.valid ? 0.529 : 0.46,
+                  mapRes.valid ? 0.608 : 0.02,
+                  1.0,
+                );
+                gl.bindVertexArray(glCtx.dynLineVao);
+                gl.bindBuffer(gl.ARRAY_BUFFER, glCtx.dynLineBuf);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.DYNAMIC_DRAW);
+                gl.drawArrays(gl.LINES, 0, lines.length / 3);
+              }
+            }
+
+            // Pass 1: 半透明包围中间体 (关闭深度写入，开启 Alpha 混合)
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+            gl.uniform1i(glCtx.u.uRenderPass, 1);
+            gl.uniform4f(glCtx.u.uSolidColor, 0.067, 0.529, 0.608, m1State.proxyAlpha);
+            gl.bindVertexArray(proxyVao.vao);
+            gl.drawElements(gl.TRIANGLES, proxyVao.indexCount, gl.UNSIGNED_INT, 0);
+
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
+            gl.bindVertexArray(null);
+          }
+
+          // 2D 标注层：绘制 C, P, Q 标记点
+          m1OvCtx.setTransform(1, 0, 0, 1, 0, 0);
+          m1OvCtx.clearRect(0, 0, W, H);
+          const project = (pt) => {
+            const ndc = Mat4.transformPoint(vp, pt);
+            return { x: (ndc[0] * 0.5 + 0.5) * W, y: (0.5 - ndc[1] * 0.5) * H };
+          };
+
+          const drawDot = (pt3, color, label) => {
+            const sp = project(pt3);
+            m1OvCtx.save();
+            m1OvCtx.fillStyle = color;
+            m1OvCtx.strokeStyle = '#FFFFFF';
+            m1OvCtx.lineWidth = 2.2 * dpr;
+            m1OvCtx.beginPath();
+            m1OvCtx.arc(sp.x, sp.y, 6.5 * dpr, 0, TWO_PI);
+            m1OvCtx.fill();
+            m1OvCtx.stroke();
+
+            m1OvCtx.font = `700 ${Math.round(15 * dpr)}px sans-serif`;
+            m1OvCtx.fillStyle = '#153653';
+            m1OvCtx.fillText(label, sp.x + 9 * dpr, sp.y - 6 * dpr);
+            m1OvCtx.restore();
+          };
+
+          drawDot(centroid, '#597083', 'C(中心)');
+          drawDot(m1State.pickedPoint, '#11879B', 'P(表面点)');
+          if (mapRes.valid) {
+            drawDot(mapRes.pointQ, '#10B981', 'Q(中间体)');
+          }
+        }
+
+        function updateMode1UI() {
+          const centroid = meshes[m1State.target].centroid;
+          document.getElementById('m1-centroid-label').textContent =
+            `局部体积质心 C = (${centroid[0].toFixed(3)}, ${centroid[1].toFixed(3)}, ${centroid[2].toFixed(3)})`;
+
+          const mapRes = evaluateTwoStepMapping(
+            m1State.pickedPoint,
+            m1State.pickedNormal,
+            centroid,
+            m1State.proxy,
+            m1State.oMap,
+          );
+
+          renderMode1LeftUv(mapRes);
+          renderMode1Right3D(mapRes);
+
+          const [px, py, pz] = m1State.pickedPoint;
+          document.getElementById('r1-pos-p').textContent =
+            `(${px.toFixed(3)}, ${py.toFixed(3)}, ${pz.toFixed(3)})`;
+
+          if (mapRes.usedDir) {
+            const [dx, dy, dz] = mapRes.usedDir;
+            document.getElementById('r1-dir').textContent =
+              `(${dx.toFixed(3)}, ${dy.toFixed(3)}, ${dz.toFixed(3)})`;
+          }
+
+          const uvNotice = document.getElementById('m1-uv-notice');
+          if (mapRes.valid) {
+            const [qx, qy, qz] = mapRes.pointQ;
+            document.getElementById('r1-pos-q').textContent =
+              `(${qx.toFixed(3)}, ${qy.toFixed(3)}, ${qz.toFixed(3)})`;
+            document.getElementById('r1-hit-region').textContent = mapRes.regionName;
+            document.getElementById('r1-uv').textContent =
+              `(${mapRes.u.toFixed(3)}, ${mapRes.v.toFixed(3)})`;
+            document.getElementById('m1-uv-badge').textContent =
+              `UV = (${mapRes.u.toFixed(3)}, ${mapRes.v.toFixed(3)})`;
+
+            const rgb = sampleTexture2D(m1TexBytes, mapRes.u, mapRes.v, 'nearest');
+            document.getElementById('r1-swatch').style.backgroundColor =
+              `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+            document.getElementById('r1-color').textContent =
+              `RGB(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+
+            uvNotice.className = 'alert-pill green';
+            uvNotice.textContent =
+              mapRes.note ||
+              (m1State.target === 'sphere' &&
+              m1State.proxy === 'sphere' &&
+              m1State.oMap !== 'objNormal'
+                ? '提示：同心球体中，中心射线与中间体法线对应一致。'
+                : '对应有效：已完成 P → Q → UV 采样。');
+          } else {
+            document.getElementById('r1-pos-q').textContent = '无有效交点';
+            document.getElementById('r1-hit-region').textContent = '无有效侧面/表面对应';
+            document.getElementById('r1-uv').textContent = '未定义';
+            document.getElementById('m1-uv-badge').textContent = 'UV = 无有效对应';
+            document.getElementById('r1-swatch').style.backgroundColor = '#FDE68A';
+            document.getElementById('r1-color').textContent = '占位提醒色 (无有效对应)';
+
+            uvNotice.className = 'alert-pill amber';
+            uvNotice.textContent = '无有效对应：' + mapRes.reason;
+          }
+        }
+
+        // =========================================================================
+        // 7. 模式二：正／逆向映射对比 (Canvas 2D 逐格统计与交互)
+        // =========================================================================
+        const m2State = {
+          scaleK: 3, // 1..6
+          filter: 'nearest', // 'nearest' | 'bilinear'
+          showAnim: true,
+          selectedFwd: { tx: 0, ty: 0 },
+          selectedInv: { tx: 0, ty: 0 },
+        };
+
+        const m2SourceBytes = buildTextureData('grid');
+        const m2FwdCanvas = document.getElementById('m2-fwd-canvas');
+        const m2InvCanvas = document.getElementById('m2-inv-canvas');
+        const m2FwdCtx = m2FwdCanvas.getContext('2d');
+        const m2InvCtx = m2InvCanvas.getContext('2d');
+
+        function computeForwardGrid(k) {
+          const dstN = TEX_N * k;
+          const writtenMask = new Uint8Array(dstN * dstN); // 0: 空洞, 1: 已写入
+          const rgbGrid = new Array(dstN * dstN).fill(null);
+          const srcMap = new Array(dstN * dstN).fill(null);
+
+          // 遍历 8×8 = 64 个源纹素中心，按统一放大变换映射到目标网格，每个样本只写一个目标格
+          for (let sj = 0; sj < TEX_N; sj++) {
+            for (let si = 0; si < TEX_N; si++) {
+              const u = (si + 0.5) / TEX_N;
+              const v = (sj + 0.5) / TEX_N;
+              const tx = clamp(Math.floor(u * dstN), 0, dstN - 1);
+              const ty = clamp(Math.floor(v * dstN), 0, dstN - 1);
+
+              const idx = ty * dstN + tx;
+              const sIdx = (sj * TEX_N + si) * 4;
+              writtenMask[idx] = 1;
+              rgbGrid[idx] = [
+                m2SourceBytes[sIdx],
+                m2SourceBytes[sIdx + 1],
+                m2SourceBytes[sIdx + 2],
+              ];
+              srcMap[idx] = { si, sj, u, v };
+            }
+          }
+
+          let writtenCount = 0;
+          for (let i = 0; i < writtenMask.length; i++) writtenCount += writtenMask[i];
+          const total = dstN * dstN;
+          const holes = total - writtenCount;
+          const holeRate = (holes / total) * 100;
+
+          return { dstN, writtenMask, rgbGrid, srcMap, total, writtenCount, holes, holeRate };
+        }
+
+        let m2FwdBox = null;
+        let m2InvBox = null;
+        let m2MiniTexBox = null;
+
+        function renderMode2(animPhase = 0) {
+          const k = m2State.scaleK;
+          const fwd = computeForwardGrid(k);
+          const dstN = fwd.dstN;
+
+          document.getElementById('m2-scale-val').textContent =
+            `${k}× (${dstN}×${dstN} = ${fwd.total} 像素)`;
+          document.getElementById('m2-hole-badge').textContent =
+            `空洞率: ${fwd.holeRate.toFixed(2)}%`;
+          document.getElementById('m2-f-total').textContent = fwd.total;
+          document.getElementById('m2-f-written').textContent = fwd.writtenCount;
+          document.getElementById('m2-f-holes').textContent = fwd.holes;
+          document.getElementById('m2-f-rate').textContent = `${fwd.holeRate.toFixed(2)}%`;
+          document.getElementById('m2-i-written').textContent = `${fwd.total} / ${fwd.total}`;
+
+          // 钳制选中索引
+          m2State.selectedFwd.tx = clamp(m2State.selectedFwd.tx, 0, dstN - 1);
+          m2State.selectedFwd.ty = clamp(m2State.selectedFwd.ty, 0, dstN - 1);
+          m2State.selectedInv.tx = clamp(m2State.selectedInv.tx, 0, dstN - 1);
+          m2State.selectedInv.ty = clamp(m2State.selectedInv.ty, 0, dstN - 1);
+
+          // 1. 绘制左栏：正向逐点写入网格
+          {
+            const rect = m2FwdCanvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const W = Math.max(100, Math.round(rect.width * dpr));
+            const H = Math.max(100, Math.round(rect.height * dpr));
+            if (m2FwdCanvas.width !== W || m2FwdCanvas.height !== H) {
+              m2FwdCanvas.width = W;
+              m2FwdCanvas.height = H;
+            }
+            m2FwdCtx.setTransform(1, 0, 0, 1, 0, 0);
+            m2FwdCtx.clearRect(0, 0, W, H);
+
+            const pad = 22 * dpr;
+            const gridSize = Math.min(W - pad * 2, H - pad * 2);
+            const gx = (W - gridSize) * 0.5;
+            const gy = (H - gridSize) * 0.5;
+            const cell = gridSize / dstN;
+            m2FwdBox = { gx, gy, gridSize, dpr, dstN };
+
+            for (let ty = 0; ty < dstN; ty++) {
+              for (let tx = 0; tx < dstN; tx++) {
+                const idx = ty * dstN + tx;
+                const px = gx + tx * cell;
+                const py = gy + (dstN - 1 - ty) * cell;
+                if (fwd.writtenMask[idx]) {
+                  const c = fwd.rgbGrid[idx];
+                  m2FwdCtx.fillStyle = `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+                  m2FwdCtx.fillRect(px, py, cell, cell);
+                } else {
+                  // 白色未写入空洞，并添加琥珀色中心小圆点提示
+                  m2FwdCtx.fillStyle = '#FFFFFF';
+                  m2FwdCtx.fillRect(px, py, cell, cell);
+                  if (cell > 6 * dpr) {
+                    m2FwdCtx.fillStyle = 'rgba(217, 119, 6, 0.35)';
+                    m2FwdCtx.beginPath();
+                    m2FwdCtx.arc(
+                      px + cell * 0.5,
+                      py + cell * 0.5,
+                      Math.min(2.2 * dpr, cell * 0.16),
+                      0,
+                      TWO_PI,
+                    );
+                    m2FwdCtx.fill();
+                  }
+                }
+                m2FwdCtx.strokeStyle = 'rgba(89, 112, 131, 0.28)';
+                m2FwdCtx.lineWidth = 1 * dpr;
+                m2FwdCtx.strokeRect(px, py, cell, cell);
+              }
+            }
+
+            // 高亮选中正向目标格
+            const stx = m2State.selectedFwd.tx,
+              sty = m2State.selectedFwd.ty;
+            const spx = gx + stx * cell;
+            const spy = gy + (dstN - 1 - sty) * cell;
+            m2FwdCtx.strokeStyle = '#11879B';
+            m2FwdCtx.lineWidth = 3 * dpr;
+            m2FwdCtx.strokeRect(spx, spy, cell, cell);
+
+            const selIdx = sty * dstN + stx;
+            const fInfo = document.getElementById('m2-f-inspect');
+            if (fwd.writtenMask[selIdx]) {
+              const src = fwd.srcMap[selIdx];
+              const c = fwd.rgbGrid[selIdx];
+              fInfo.className = 'alert-pill green';
+              fInfo.textContent = `目标格 (${stx}, ${sty}) 已写入 ← 来源源纹素 (${src.si}, ${src.sj})，颜色 RGB(${c[0]}, ${c[1]}, ${c[2]})`;
+            } else {
+              fInfo.className = 'alert-pill amber';
+              fInfo.textContent = `目标格 (${stx}, ${sty}) 为空洞：没有源样本写入此像素。`;
+            }
+          }
+
+          // 2. 绘制右栏：逆向逐像素查询网格 + 左侧共享 8×8 源纹理小图与实时采样落点
+          {
+            const rect = m2InvCanvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const W = Math.max(100, Math.round(rect.width * dpr));
+            const H = Math.max(100, Math.round(rect.height * dpr));
+            if (m2InvCanvas.width !== W || m2InvCanvas.height !== H) {
+              m2InvCanvas.width = W;
+              m2InvCanvas.height = H;
+            }
+            m2InvCtx.setTransform(1, 0, 0, 1, 0, 0);
+            m2InvCtx.clearRect(0, 0, W, H);
+
+            // 左侧放置共享 8×8 源纹理小图，右侧放置 8k×8k 目标网格
+            const miniSize = Math.min(W * 0.28, H * 0.56);
+            const mx = 16 * dpr;
+            const my = (H - miniSize) * 0.5;
+            const mCell = miniSize / TEX_N;
+            m2MiniTexBox = { mx, my, miniSize, dpr };
+
+            for (let j = 0; j < TEX_N; j++) {
+              for (let i = 0; i < TEX_N; i++) {
+                const idx = (j * TEX_N + i) * 4;
+                m2InvCtx.fillStyle = `rgb(${m2SourceBytes[idx]}, ${m2SourceBytes[idx + 1]}, ${m2SourceBytes[idx + 2]})`;
+                const px = mx + i * mCell;
+                const py = my + (TEX_N - 1 - j) * mCell;
+                m2InvCtx.fillRect(px, py, mCell, mCell);
+                m2InvCtx.strokeStyle = 'rgba(89, 112, 131, 0.35)';
+                m2InvCtx.lineWidth = 1 * dpr;
+                m2InvCtx.strokeRect(px, py, mCell, mCell);
+              }
+            }
+            m2InvCtx.strokeStyle = '#153653';
+            m2InvCtx.lineWidth = 1.8 * dpr;
+            m2InvCtx.strokeRect(mx, my, miniSize, miniSize);
+            m2InvCtx.font = `700 ${Math.round(13 * dpr)}px sans-serif`;
+            m2InvCtx.fillStyle = '#153653';
+            m2InvCtx.fillText('源纹理 (8×8)', mx, my - 8 * dpr);
+
+            // 右侧目标网格
+            const rightAvailW = W - (mx + miniSize + 28 * dpr) - 14 * dpr;
+            const gridSize = Math.min(rightAvailW, H - 36 * dpr);
+            const gx = mx + miniSize + 28 * dpr + (rightAvailW - gridSize) * 0.5;
+            const gy = (H - gridSize) * 0.5;
+            const cell = gridSize / dstN;
+            m2InvBox = { gx, gy, gridSize, dpr, dstN };
+
+            for (let ty = 0; ty < dstN; ty++) {
+              for (let tx = 0; tx < dstN; tx++) {
+                const u = (tx + 0.5) / dstN;
+                const v = (ty + 0.5) / dstN;
+                const rgb = sampleTexture2D(m2SourceBytes, u, v, m2State.filter);
+                const px = gx + tx * cell;
+                const py = gy + (dstN - 1 - ty) * cell;
+                m2InvCtx.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+                m2InvCtx.fillRect(px, py, cell, cell);
+                m2InvCtx.strokeStyle = 'rgba(89, 112, 131, 0.25)';
+                m2InvCtx.lineWidth = 1 * dpr;
+                m2InvCtx.strokeRect(px, py, cell, cell);
+              }
+            }
+
+            // 高亮选中逆向目标像素及其对应的源纹理采样位置
+            const itx = m2State.selectedInv.tx,
+              ity = m2State.selectedInv.ty;
+            const selU = (itx + 0.5) / dstN;
+            const selV = (ity + 0.5) / dstN;
+            const selRgb = sampleTexture2D(m2SourceBytes, selU, selV, m2State.filter);
+
+            const ipx = gx + itx * cell;
+            const ipy = gy + (dstN - 1 - ity) * cell;
+            m2InvCtx.strokeStyle = '#10B981';
+            m2InvCtx.lineWidth = 3 * dpr;
+            m2InvCtx.strokeRect(ipx, ipy, cell, cell);
+
+            // 在源纹理小图上高亮对应落点
+            const srcPtX = mx + selU * miniSize;
+            const srcPtY = my + (1.0 - selV) * miniSize;
+
+            if (m2State.filter === 'nearest') {
+              const ni = clamp(Math.floor(selU * TEX_N), 0, TEX_N - 1);
+              const nj = clamp(Math.floor(selV * TEX_N), 0, TEX_N - 1);
+              m2InvCtx.strokeStyle = '#D97706';
+              m2InvCtx.lineWidth = 2.5 * dpr;
+              m2InvCtx.strokeRect(mx + ni * mCell, my + (TEX_N - 1 - nj) * mCell, mCell, mCell);
+            } else {
+              // 双线性模式高亮四邻域纹素中心
+              const x = selU * TEX_N - 0.5,
+                y = selV * TEX_N - 0.5;
+              const i0 = Math.floor(x),
+                j0 = Math.floor(y);
+              [
+                [i0, j0],
+                [i0 + 1, j0],
+                [i0, j0 + 1],
+                [i0 + 1, j0 + 1],
+              ].forEach(([ii, jj]) => {
+                const ci = clamp(ii, 0, TEX_N - 1);
+                const cj = clamp(jj, 0, TEX_N - 1);
+                m2InvCtx.fillStyle = '#D97706';
+                m2InvCtx.beginPath();
+                m2InvCtx.arc(
+                  mx + (ci + 0.5) * mCell,
+                  my + (TEX_N - 1 - cj + 0.5) * mCell,
+                  3.2 * dpr,
+                  0,
+                  TWO_PI,
+                );
+                m2InvCtx.fill();
+              });
+            }
+
+            // 绘制反向查询指向线 (从目标格中心指向源纹理采样点)
+            if (m2State.showAnim) {
+              m2InvCtx.save();
+              m2InvCtx.strokeStyle = '#11879B';
+              m2InvCtx.setLineDash([5 * dpr, 4 * dpr]);
+              m2InvCtx.lineDashOffset = -animPhase * 12 * dpr;
+              m2InvCtx.lineWidth = 2 * dpr;
+              m2InvCtx.beginPath();
+              m2InvCtx.moveTo(ipx + cell * 0.5, ipy + cell * 0.5);
+              m2InvCtx.lineTo(srcPtX, srcPtY);
+              m2InvCtx.stroke();
+              m2InvCtx.restore();
+            }
+
+            document.getElementById('m2-i-idx').textContent = `(${itx}, ${ity})`;
+            document.getElementById('m2-i-uv').textContent =
+              `(${selU.toFixed(3)}, ${selV.toFixed(3)})`;
+            const iInfo = document.getElementById('m2-i-inspect');
+            iInfo.textContent = `目标格 (${itx}, ${ity}) 采样颜色：RGB(${selRgb[0]}, ${selRgb[1]}, ${selRgb[2]}) | 逆向遍历决定是否漏写；过滤方式决定采样颜色。`;
+          }
+        }
+
+        // =========================================================================
+        // 8. 交互绑定与主循环协调
+        // =========================================================================
+        let activeTab = 'mode1';
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeTab = btn.dataset.tab;
+            document
+              .querySelectorAll('.tab-btn')
+              .forEach((b) => b.classList.toggle('active', b === btn));
+            document.getElementById('view-mode1').classList.toggle('active', activeTab === 'mode1');
+            document.getElementById('view-mode2').classList.toggle('active', activeTab === 'mode2');
+            if (activeTab === 'mode1') updateMode1UI();
+            else renderMode2(0);
+          });
+        });
+
+        // 模式一控件绑定
+        document.getElementById('m1-target').addEventListener('change', (e) => {
+          m1State.target = e.target.value;
+          resetDefaultPickPoint();
+          updateMode1UI();
+        });
+        document.getElementById('m1-proxy').addEventListener('change', (e) => {
+          m1State.proxy = e.target.value;
+          updateMode1UI();
+        });
+        document.getElementById('m1-omap').addEventListener('change', (e) => {
+          m1State.oMap = e.target.value;
+          updateMode1UI();
+        });
+        document.getElementById('m1-tex').addEventListener('change', (e) => {
+          m1State.texStyle = e.target.value;
+          m1TexBytes = buildTextureData(m1State.texStyle);
+          if (gl && glCtx) {
+            gl.bindTexture(gl.TEXTURE_2D, glCtx.tex);
+            gl.texSubImage2D(
+              gl.TEXTURE_2D,
+              0,
+              0,
+              0,
+              TEX_N,
+              TEX_N,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              m1TexBytes,
+            );
+          }
+          updateMode1UI();
+        });
+        document.getElementById('m1-alpha').addEventListener('input', (e) => {
+          m1State.proxyAlpha = parseFloat(e.target.value);
+          document.getElementById('m1-alpha-val').textContent = m1State.proxyAlpha.toFixed(2);
+          updateMode1UI();
+        });
+        document.getElementById('m1-wire').addEventListener('change', (e) => {
+          m1State.showWire = e.target.checked;
+          updateMode1UI();
+        });
+        document.getElementById('m1-ray').addEventListener('change', (e) => {
+          m1State.showRay = e.target.checked;
+          updateMode1UI();
+        });
+        document.getElementById('m1-reset-cam').addEventListener('click', () => {
+          m1State.camera = { yaw: 0.48, pitch: 0.28, dist: 3.65 };
+          updateMode1UI();
+        });
+        document.getElementById('m1-reset').addEventListener('click', () => {
+          m1State.target = 'vase';
+          m1State.proxy = 'cylinder';
+          m1State.oMap = 'centroid';
+          m1State.texStyle = 'grid';
+          m1State.proxyAlpha = 0.24;
+          m1State.showWire = false;
+          m1State.showRay = true;
+          m1State.camera = { yaw: 0.48, pitch: 0.28, dist: 3.65 };
+
+          document.getElementById('m1-target').value = 'vase';
+          document.getElementById('m1-proxy').value = 'cylinder';
+          document.getElementById('m1-omap').value = 'centroid';
+          document.getElementById('m1-tex').value = 'grid';
+          document.getElementById('m1-alpha').value = 0.24;
+          document.getElementById('m1-alpha-val').textContent = '0.24';
+          document.getElementById('m1-wire').checked = false;
+          document.getElementById('m1-ray').checked = true;
+
+          m1TexBytes = buildTextureData('grid');
+          if (gl && glCtx) {
+            gl.bindTexture(gl.TEXTURE_2D, glCtx.tex);
+            gl.texSubImage2D(
+              gl.TEXTURE_2D,
+              0,
+              0,
+              0,
+              TEX_N,
+              TEX_N,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              m1TexBytes,
+            );
+          }
+          resetDefaultPickPoint();
+          updateMode1UI();
+        });
+
+        // 模式一三维视图指针交互（移动阈值区分旋转观察与点击选取表面点 P）
+        let m1Drag = false,
+          m1Moved = false,
+          m1DownX = 0,
+          m1DownY = 0,
+          m1LastX = 0,
+          m1LastY = 0;
+        m1GlCanvas.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          m1GlCanvas.setPointerCapture(e.pointerId);
+          m1Drag = true;
+          m1Moved = false;
+          m1DownX = m1LastX = e.clientX;
+          m1DownY = m1LastY = e.clientY;
+        });
+        m1GlCanvas.addEventListener('pointermove', (e) => {
+          if (!m1Drag || !m1GlCanvas.hasPointerCapture(e.pointerId)) return;
+          const dx = e.clientX - m1LastX;
+          const dy = e.clientY - m1LastY;
+          m1LastX = e.clientX;
+          m1LastY = e.clientY;
+          if (Math.hypot(e.clientX - m1DownX, e.clientY - m1DownY) > 4) m1Moved = true;
+          if (m1Moved) {
+            m1State.camera.yaw -= dx * 0.008;
+            m1State.camera.pitch = clamp(m1State.camera.pitch + dy * 0.008, -1.35, 1.35);
+            updateMode1UI();
+          }
+        });
+        const m1PointerUp = (e) => {
+          if (!m1Drag) return;
+          const wasClick = !m1Moved;
+          m1Drag = false;
+          try {
+            m1GlCanvas.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+          if (wasClick) {
+            const hit = pickTargetSurface(e.clientX, e.clientY);
+            if (hit) {
+              m1State.pickedPoint = hit.pos;
+              m1State.pickedNormal = hit.norm;
+              updateMode1UI();
+            }
+          }
+        };
+        m1GlCanvas.addEventListener('pointerup', m1PointerUp);
+        m1GlCanvas.addEventListener('pointercancel', m1PointerUp);
+
+        // 模式二控件与画布点击选取网格
+        document.getElementById('m2-scale').addEventListener('input', (e) => {
+          m2State.scaleK = parseInt(e.target.value, 10);
+          renderMode2(0);
+        });
+        document.getElementById('m2-filter').addEventListener('change', (e) => {
+          m2State.filter = e.target.value;
+          renderMode2(0);
+        });
+        document.getElementById('m2-anim').addEventListener('change', (e) => {
+          m2State.showAnim = e.target.checked;
+          renderMode2(0);
+        });
+        document.getElementById('m2-reset').addEventListener('click', () => {
+          m2State.scaleK = 3;
+          m2State.filter = 'nearest';
+          m2State.showAnim = true;
+          m2State.selectedFwd = { tx: 0, ty: 0 };
+          m2State.selectedInv = { tx: 0, ty: 0 };
+          document.getElementById('m2-scale').value = 3;
+          document.getElementById('m2-filter').value = 'nearest';
+          document.getElementById('m2-anim').checked = true;
+          renderMode2(0);
+        });
+
+        m2FwdCanvas.addEventListener('pointerdown', (e) => {
+          if (!m2FwdBox) return;
+          const rect = m2FwdCanvas.getBoundingClientRect();
+          const px = (e.clientX - rect.left) * m2FwdBox.dpr;
+          const py = (e.clientY - rect.top) * m2FwdBox.dpr;
+          const tx = Math.floor(((px - m2FwdBox.gx) / m2FwdBox.gridSize) * m2FwdBox.dstN);
+          const ty =
+            m2FwdBox.dstN -
+            1 -
+            Math.floor(((py - m2FwdBox.gy) / m2FwdBox.gridSize) * m2FwdBox.dstN);
+          if (tx >= 0 && tx < m2FwdBox.dstN && ty >= 0 && ty < m2FwdBox.dstN) {
+            m2State.selectedFwd = { tx, ty };
+            renderMode2(0);
+          }
+        });
+
+        m2InvCanvas.addEventListener('pointerdown', (e) => {
+          if (!m2InvBox) return;
+          const rect = m2InvCanvas.getBoundingClientRect();
+          const px = (e.clientX - rect.left) * m2InvBox.dpr;
+          const py = (e.clientY - rect.top) * m2InvBox.dpr;
+          const tx = Math.floor(((px - m2InvBox.gx) / m2InvBox.gridSize) * m2InvBox.dstN);
+          const ty =
+            m2InvBox.dstN -
+            1 -
+            Math.floor(((py - m2InvBox.gy) / m2InvBox.gridSize) * m2InvBox.dstN);
+          if (tx >= 0 && tx < m2InvBox.dstN && ty >= 0 && ty < m2InvBox.dstN) {
+            m2State.selectedInv = { tx, ty };
+            renderMode2(0);
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          if (activeTab === 'mode1') updateMode1UI();
+          else renderMode2(0);
+        });
+
+        // 协调动画循环（模式二箭头虚线流动）
+        let lastTs = 0;
+        function tick(ts) {
+          if (activeTab === 'mode2' && m2State.showAnim && ts - lastTs > 60) {
+            lastTs = ts;
+            renderMode2((ts * 0.002) % 10);
+          }
+          requestAnimationFrame(tick);
+        }
+
+        setupWebGL2();
+        updateMode1UI();
+        requestAnimationFrame(tick);
+      })();
+    </script>
+  </body>
+</html>
