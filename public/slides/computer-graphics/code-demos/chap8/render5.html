@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>第八章 · 仅首帧绘制三角形的迭代扩散</title>
+    <link rel="stylesheet" href="../demo.css" />
+  </head>
+  <body>
+    <script id="vertex-shader1" type="x-shader/x-vertex">
+      #version 300 es
+
+      in vec4 aPosition;
+
+      void main()
+      {
+          gl_PointSize = 5.0;
+          gl_Position = aPosition;
+      }
+    </script>
+
+    <script id="vertex-shader2" type="x-shader/x-vertex">
+      #version 300 es
+
+      in vec4 aPosition;
+      in vec2 aTexCoord;
+
+      out vec2 vTexCoord;
+
+      void main()
+      {
+        gl_Position = aPosition;
+        vTexCoord = aTexCoord;
+      }
+    </script>
+
+    <script id="fragment-shader1" type="x-shader/x-fragment">
+      #version 300 es
+
+      precision mediump float;
+
+      out vec4 fColor;
+
+      void
+      main()
+      {
+
+          fColor = vec4(1.0, 0.0, 0.0, 1.0);
+
+      }
+    </script>
+    <script id="fragment-shader2" type="x-shader/x-fragment">
+      #version 300 es
+
+      precision mediump float;
+
+      in  vec2 vTexCoord;
+      out vec4 fColor;
+
+      uniform sampler2D uTextureMap;
+
+      void main()
+      {
+          float s = 0.5;
+          float d = 1.0/1024.0;
+          float x = vTexCoord.x;
+          float y = vTexCoord.y;
+          fColor = texture(uTextureMap, vec2(x,y))
+                         +s*(-4.0*texture(uTextureMap, vec2(x,y))
+                         +texture(uTextureMap, vec2(x+d, y))
+                         +texture(uTextureMap, vec2(x, y+d))
+                         +texture(uTextureMap, vec2(x-d, y))
+                        +texture(uTextureMap, vec2(x, y-d)));
+      }
+    </script>
+
+    <script type="text/javascript" src="../js/common/initShaders.js"></script>
+    <script type="text/javascript" src="../js/common/MVnew.js"></script>
+    <script type="text/javascript" src="../js/ch08/render5.js"></script>
+
+    <canvas id="gl-canvas" width="1024" height="1024">
+      Oops ... your browser doesn't support the HTML5 canvas element
+    </canvas>
+  </body>
+</html>

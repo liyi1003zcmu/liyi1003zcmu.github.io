@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D08-06 · FBO与绘制到纹理</title>
+    <style>
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy: #153653;
+        --slate: #597083;
+        --cyan: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --green: #10b981;
+        --amber: #d97706;
+        --border: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg-page);
+        color: var(--navy);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .app-sub {
+        font-size: 13px;
+        color: var(--slate);
+      }
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+        cursor: pointer;
+      }
+      button.active {
+        background: var(--cyan);
+        color: #fff;
+        border-color: var(--cyan);
+      }
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 390px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .left {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1;
+      }
+      canvas {
+        width: 100%;
+        height: 410px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        display: block;
+      }
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-left: 5px solid var(--amber);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      aside {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grp {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grp:last-child {
+        border-bottom: none;
+      }
+      .grp-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+      select {
+        width: 100%;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 6px 10px;
+        border-radius: 7px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+      }
+      .readout {
+        background: var(--bg-subtle);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.65;
+      }
+      #gl-err {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        z-index: 99;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="gl-err"><h2 style="color: #dc2626">WebGL 2.0 初始化失败</h2></div>
+    <header>
+      <div>
+        <div class="app-title">D08-06 · FBO 与绘制到纹理（Render to Texture）</div>
+        <div class="app-sub">
+          WebGL2 两阶段渲染 · Pass 1 离屏生成灰底红三角纹理 T；Pass 2 采样 T 贴到蓝底矩形
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button class="st-btn active" data-st="both">完整两步 (Pass1 → Pass2)</button>
+        <button class="st-btn" data-st="pass1">仅执行 Pass 1 (离屏)</button>
+        <button id="btn-reset">重置</button>
+      </div>
+    </header>
+    <main>
+      <section class="left">
+        <div class="card">
+          <div
+            style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 700"
+          >
+            <span>左：Pass 1 离屏纹理 T 内容预览</span>
+            <span>右：Pass 2 默认帧缓存屏幕输出</span>
+          </div>
+          <canvas id="gl-canvas"></canvas>
+        </div>
+        <div class="explain-bar">
+          <strong style="color: var(--amber)">操作要点：</strong>Pass 1 绑定 FBO 后，<code
+            >gl.viewport(0, 0, N, N)</code
+          >
+          必须匹配纹理分辨率；Pass 2 切回
+          <code>bindFramebuffer(..., null)</code> 后，必须恢复屏幕视口再采样 T（严禁同一 Pass
+          内自读自写）。
+        </div>
+      </section>
+      <aside>
+        <div class="grp">
+          <div class="grp-title">1. 离屏纹理参数设置</div>
+          <label style="font-size: 13px; font-weight: 600">纹理分辨率 (RGBA8 · 无 Mipmap)</label>
+          <select id="sel-res">
+            <option value="64" selected>64 × 64 px（清晰对比像素锯齿）</option>
+            <option value="128">128 × 128 px</option>
+            <option value="256">256 × 256 px</option>
+            <option value="512">512 × 512 px</option>
+          </select>
+          <label style="font-size: 13px; font-weight: 600; margin-top: 4px"
+            >Pass 2 采样滤波模式</label
+          >
+          <select id="sel-filt">
+            <option value="NEAREST" selected>gl.NEAREST（最近邻）</option>
+            <option value="LINEAR">gl.LINEAR（双线性插值）</option>
+          </select>
+        </div>
+        <div class="grp">
+          <div class="grp-title">2. FBO 状态与完整性检查</div>
+          <div class="readout" id="fbo-status"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        const canvas = document.getElementById('gl-canvas');
+        const gl = canvas.getContext('webgl2', { antialias: false });
+        if (!gl) {
+          document.getElementById('gl-err').style.display = 'flex';
+          return;
+        }
+
+        function compile(vs, fs) {
+          const p = gl.createProgram();
+          for (const [t, s] of [
+            [gl.VERTEX_SHADER, vs],
+            [gl.FRAGMENT_SHADER, fs],
+          ]) {
+            const sh = gl.createShader(t);
+            gl.shaderSource(sh, s);
+            gl.compileShader(sh);
+            gl.attachShader(p, sh);
+          }
+          gl.linkProgram(p);
+          return p;
+        }
+
+        const triProg = compile(
+          `#version 300 es
+        layout(location=0) in vec2 aPos;
+        void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`,
+          `#version 300 es
+        precision highp float;
+        out vec4 fragColor;
+        void main() { fragColor = vec4(0.85, 0.22, 0.26, 1.0); }`,
+        );
+
+        const texProg = compile(
+          `#version 300 es
+        layout(location=0) in vec2 aPos;
+        layout(location=1) in vec2 aUV;
+        out vec2 vUV;
+        void main() { vUV = aUV; gl_Position = vec4(aPos, 0.0, 1.0); }`,
+          `#version 300 es
+        precision highp float;
+        in vec2 vUV;
+        uniform sampler2D uTex;
+        out vec4 fragColor;
+        void main() { fragColor = texture(uTex, vUV); }`,
+        );
+
+        const triVAO = gl.createVertexArray();
+        gl.bindVertexArray(triVAO);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([0, 0.68, -0.68, -0.55, 0.68, -0.55]),
+          gl.STATIC_DRAW,
+        );
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        function makeQuadVAO(s) {
+          const vao = gl.createVertexArray();
+          gl.bindVertexArray(vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(
+            gl.ARRAY_BUFFER,
+            new Float32Array([
+              -s,
+              -s,
+              0,
+              0,
+              s,
+              -s,
+              1,
+              0,
+              s,
+              s,
+              1,
+              1,
+              -s,
+              -s,
+              0,
+              0,
+              s,
+              s,
+              1,
+              1,
+              -s,
+              s,
+              0,
+              1,
+            ]),
+            gl.STATIC_DRAW,
+          );
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+          gl.enableVertexAttribArray(1);
+          gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+          return vao;
+        }
+        const fullQuad = makeQuadVAO(0.85);
+        const smallQuad = makeQuadVAO(0.62);
+
+        const fbo = gl.createFramebuffer();
+        const tex = gl.createTexture();
+        const state = { res: 64, filter: 'NEAREST', step: 'both' };
+
+        function rebuildFBO() {
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA8,
+            state.res,
+            state.res,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            null,
+          );
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl[state.filter]);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl[state.filter]);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+          const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          return status === gl.FRAMEBUFFER_COMPLETE;
+        }
+
+        function render() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const r = canvas.getBoundingClientRect();
+          const cw = Math.max(4, Math.floor(r.width * dpr)),
+            ch = Math.max(2, Math.floor(r.height * dpr));
+          if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw;
+            canvas.height = ch;
+          }
+
+          const ok = rebuildFBO();
+
+          // Pass 1: 绑定离屏 FBO，绘制灰底红三角到纹理 T
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.viewport(0, 0, state.res, state.res);
+          gl.clearColor(0.82, 0.85, 0.89, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.useProgram(triProg);
+          gl.bindVertexArray(triVAO);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+          // Pass 2: 切回默认帧缓存 (null)，恢复视口并绘制左右对照
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          const half = Math.floor(cw / 2);
+          gl.enable(gl.SCISSOR_TEST);
+
+          // 左侧展示纹理 T 本身
+          gl.viewport(0, 0, half, ch);
+          gl.scissor(0, 0, half, ch);
+          gl.clearColor(0.96, 0.97, 0.99, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.useProgram(texProg);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.uniform1i(gl.getUniformLocation(texProg, 'uTex'), 0);
+          gl.bindVertexArray(fullQuad);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+          // 右侧蓝底矩形采样 T
+          gl.viewport(half, 0, cw - half, ch);
+          gl.scissor(half, 0, cw - half, ch);
+          gl.clearColor(0.18, 0.39, 0.78, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          if (state.step === 'both') {
+            gl.bindVertexArray(smallQuad);
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+          }
+          gl.disable(gl.SCISSOR_TEST);
+
+          document.getElementById('fbo-status').innerHTML =
+            `FBO 完整性: <strong>${ok ? 'FRAMEBUFFER_COMPLETE ✓' : 'INCOMPLETE ✗'}</strong><br>` +
+            `Pass 1 目标: 离屏 FBO (${state.res}×${state.res})<br>` +
+            `Pass 1 附件: COLOR_ATTACHMENT0 → Tex T<br>` +
+            `Pass 2 目标: 默认帧缓存 (null)<br>` +
+            `Pass 2 采样: ${state.step === 'both' ? '已采样 T (' + state.filter + ')' : '仅执行了 Pass 1'}`;
+        }
+
+        document.getElementById('sel-res').onchange = (e) => {
+          state.res = parseInt(e.target.value, 10);
+          render();
+        };
+        document.getElementById('sel-filt').onchange = (e) => {
+          state.filter = e.target.value;
+          render();
+        };
+        document.querySelectorAll('.st-btn').forEach(
+          (b) =>
+            (b.onclick = () => {
+              state.step = b.dataset.st;
+              document
+                .querySelectorAll('.st-btn')
+                .forEach((x) => x.classList.toggle('active', x === b));
+              render();
+            }),
+        );
+        document.getElementById('btn-reset').onclick = () => {
+          state.res = 64;
+          state.filter = 'NEAREST';
+          state.step = 'both';
+          document.getElementById('sel-res').value = '64';
+          document.getElementById('sel-filt').value = 'NEAREST';
+          document
+            .querySelectorAll('.st-btn')
+            .forEach((x) => x.classList.toggle('active', x.dataset.st === 'both'));
+          render();
+        };
+        window.addEventListener('resize', render);
+        render();
+      })();
+    </script>
+  </body>
+</html>

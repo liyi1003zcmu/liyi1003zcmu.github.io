@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D08-08 · Ping-pong迭代扩散</title>
+    <style>
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy: #153653;
+        --slate: #597083;
+        --cyan: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --amber: #d97706;
+        --border: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg-page);
+        color: var(--navy);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .app-sub {
+        font-size: 13px;
+        color: var(--slate);
+      }
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+        cursor: pointer;
+      }
+      button.active {
+        background: var(--cyan);
+        color: #fff;
+        border-color: var(--cyan);
+      }
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 370px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .left {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1;
+        align-items: center;
+      }
+      canvas {
+        width: 100%;
+        max-width: 520px;
+        aspect-ratio: 1;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        display: block;
+        image-rendering: pixelated;
+      }
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-left: 5px solid var(--amber);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      aside {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grp {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grp:last-child {
+        border-bottom: none;
+      }
+      .grp-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+      .readout {
+        background: var(--bg-subtle);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.65;
+      }
+      #gl-err {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        z-index: 99;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="gl-err"><h2 style="color: #dc2626">WebGL 2.0 初始化失败</h2></div>
+    <header>
+      <div>
+        <div class="app-title">D08-08 · Ping-pong 缓存交换迭代扩散</div>
+        <div class="app-sub">
+          WebGL2 双 FBO + 双 RGBA8 纹理 · 读 A 写 B → 交换 → 读 B 写 A（严格禁止反馈环）
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button id="btn-step">单步迭代 (+1)</button>
+        <button id="btn-run">连续扩散</button>
+        <button id="btn-reset">重置初始图案</button>
+      </div>
+    </header>
+    <main>
+      <section class="left">
+        <div class="card">
+          <canvas id="gl-canvas" width="512" height="512"></canvas>
+        </div>
+        <div class="explain-bar">
+          <strong style="color: var(--amber)">原理说明：</strong>每轮计算以
+          <code>T<sub>n</sub></code> 为只读输入、<code>FBO(T<sub>n+1</sub>)</code>
+          为写入目标，用四邻域均值更新颜色；结束后交换 A/B 角色，再显示最新纹理到默认帧缓存。
+        </div>
+      </section>
+      <aside>
+        <div class="grp">
+          <div class="grp-title">1. 初始状态图案</div>
+          <div style="display: flex; gap: 8px">
+            <button class="init-btn active" data-m="sierp">Sierpinski 镂垫</button>
+            <button class="init-btn" data-m="dots">彩色种子点</button>
+          </div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">2. 实时 Ping-pong 角色状态</div>
+          <div class="readout" id="pp-readout"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        const N = 128;
+        const canvas = document.getElementById('gl-canvas');
+        const gl = canvas.getContext('webgl2', { antialias: false });
+        if (!gl) {
+          document.getElementById('gl-err').style.display = 'flex';
+          return;
+        }
+
+        function compile(vs, fs) {
+          const p = gl.createProgram();
+          for (const [t, s] of [
+            [gl.VERTEX_SHADER, vs],
+            [gl.FRAGMENT_SHADER, fs],
+          ]) {
+            const sh = gl.createShader(t);
+            gl.shaderSource(sh, s);
+            gl.compileShader(sh);
+            gl.attachShader(p, sh);
+          }
+          gl.linkProgram(p);
+          return p;
+        }
+
+        const simProg = compile(
+          `#version 300 es
+        const vec2 p[3]=vec2[](vec2(-1,-1),vec2(3,-1),vec2(-1,3));
+        out vec2 vUV;
+        void main(){ vUV=p[gl_VertexID]*0.5+0.5; gl_Position=vec4(p[gl_VertexID],0,1); }`,
+          `#version 300 es
+        precision highp float;
+        in vec2 vUV;
+        uniform sampler2D uSrc;
+        out vec4 fragColor;
+        void main() {
+          vec2 d = 1.0 / vec2(textureSize(uSrc, 0));
+          vec4 c = texture(uSrc, vUV);
+          vec4 n1 = texture(uSrc, vUV + vec2( d.x, 0.0));
+          vec4 n2 = texture(uSrc, vUV + vec2(-d.x, 0.0));
+          vec4 n3 = texture(uSrc, vUV + vec2(0.0,  d.y));
+          vec4 n4 = texture(uSrc, vUV + vec2(0.0, -d.y));
+          fragColor = 0.2 * (c + n1 + n2 + n3 + n4);
+        }`,
+        );
+
+        const dispProg = compile(
+          `#version 300 es
+        const vec2 p[3]=vec2[](vec2(-1,-1),vec2(3,-1),vec2(-1,3));
+        out vec2 vUV;
+        void main(){ vUV=p[gl_VertexID]*0.5+0.5; gl_Position=vec4(p[gl_VertexID],0,1); }`,
+          `#version 300 es
+        precision highp float;
+        in vec2 vUV;
+        uniform sampler2D uTex;
+        out vec4 fragColor;
+        void main() { fragColor = texture(uTex, vUV); }`,
+        );
+
+        const vao = gl.createVertexArray();
+        const texs = [gl.createTexture(), gl.createTexture()];
+        const fbos = [gl.createFramebuffer(), gl.createFramebuffer()];
+
+        function initData(kind) {
+          const buf = new Uint8Array(N * N * 4);
+          // 浅白底
+          for (let i = 0; i < N * N; i++) {
+            buf[i * 4] = 248;
+            buf[i * 4 + 1] = 250;
+            buf[i * 4 + 2] = 252;
+            buf[i * 4 + 3] = 255;
+          }
+          if (kind === 'sierp') {
+            let x = N / 2,
+              y = N - 6;
+            const v = [
+              [N / 2, N - 6],
+              [6, 6],
+              [N - 6, 6],
+            ];
+            for (let i = 0; i < 6500; i++) {
+              const p = v[Math.floor(Math.random() * 3)];
+              x = Math.floor((x + p[0]) * 0.5);
+              y = Math.floor((y + p[1]) * 0.5);
+              const idx = (y * N + x) * 4;
+              buf[idx] = 17;
+              buf[idx + 1] = 135;
+              buf[idx + 2] = 155;
+            }
+          } else {
+            const seeds = [
+              [32, 32, 225, 29, 72],
+              [96, 36, 37, 99, 235],
+              [64, 96, 217, 119, 6],
+              [30, 92, 16, 185, 129],
+              [95, 92, 124, 58, 237],
+            ];
+            for (const [sx, sy, r, g, b] of seeds) {
+              for (let dy = -6; dy <= 6; dy++)
+                for (let dx = -6; dx <= 6; dx++) {
+                  if (dx * dx + dy * dy <= 36) {
+                    const idx = ((sy + dy) * N + (sx + dx)) * 4;
+                    buf[idx] = r;
+                    buf[idx + 1] = g;
+                    buf[idx + 2] = b;
+                  }
+                }
+            }
+          }
+          return buf;
+        }
+
+        const state = { kind: 'sierp', iter: 0, readIdx: 0, running: false };
+
+        function resetTex() {
+          const data = initData(state.kind);
+          for (let i = 0; i < 2; i++) {
+            gl.bindTexture(gl.TEXTURE_2D, texs[i]);
+            gl.texImage2D(
+              gl.TEXTURE_2D,
+              0,
+              gl.RGBA8,
+              N,
+              N,
+              0,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              i === 0 ? data : null,
+            );
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[i]);
+            gl.framebufferTexture2D(
+              gl.FRAMEBUFFER,
+              gl.COLOR_ATTACHMENT0,
+              gl.TEXTURE_2D,
+              texs[i],
+              0,
+            );
+          }
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          state.iter = 0;
+          state.readIdx = 0;
+          drawScreen();
+        }
+
+        function stepOnce() {
+          const writeIdx = 1 - state.readIdx;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[writeIdx]);
+          gl.viewport(0, 0, N, N);
+          gl.useProgram(simProg);
+          gl.bindVertexArray(vao);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, texs[state.readIdx]);
+          gl.uniform1i(gl.getUniformLocation(simProg, 'uSrc'), 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+          state.readIdx = writeIdx;
+          state.iter++;
+          drawScreen();
+        }
+
+        function drawScreen() {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.useProgram(dispProg);
+          gl.bindVertexArray(vao);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, texs[state.readIdx]);
+          gl.uniform1i(gl.getUniformLocation(dispProg, 'uTex'), 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+          const rName = state.readIdx === 0 ? '纹理 A' : '纹理 B';
+          const wName = state.readIdx === 0 ? '纹理 B' : '纹理 A';
+          document.getElementById('pp-readout').innerHTML =
+            `当前迭代次数: <strong>${state.iter}</strong> 轮<br>` +
+            `当前显示/下轮只读: <strong>${rName}</strong><br>` +
+            `下轮写入目标 FBO: <strong>${wName}</strong><br>` +
+            `边界处理: CLAMP_TO_EDGE (128×128)`;
+        }
+
+        document.getElementById('btn-step').onclick = () => {
+          state.running = false;
+          document.getElementById('btn-run').classList.remove('active');
+          stepOnce();
+        };
+        document.getElementById('btn-run').onclick = (e) => {
+          state.running = !state.running;
+          e.target.textContent = state.running ? '暂停扩散' : '连续扩散';
+          e.target.classList.toggle('active', state.running);
+        };
+        document.getElementById('btn-reset').onclick = () => {
+          state.running = false;
+          document.getElementById('btn-run').textContent = '连续扩散';
+          document.getElementById('btn-run').classList.remove('active');
+          resetTex();
+        };
+        document.querySelectorAll('.init-btn').forEach(
+          (b) =>
+            (b.onclick = () => {
+              state.kind = b.dataset.m;
+              document
+                .querySelectorAll('.init-btn')
+                .forEach((x) => x.classList.toggle('active', x === b));
+              resetTex();
+            }),
+        );
+
+        function loop() {
+          if (state.running) stepOnce();
+          requestAnimationFrame(loop);
+        }
+        resetTex();
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>

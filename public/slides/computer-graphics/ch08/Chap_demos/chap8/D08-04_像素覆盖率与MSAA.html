@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D08-04 · 像素覆盖率与MSAA</title>
+    <style>
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy: #153653;
+        --slate: #597083;
+        --cyan: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --amber: #d97706;
+        --border: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg-page);
+        color: var(--navy);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .app-sub {
+        font-size: 13px;
+        color: var(--slate);
+      }
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+        cursor: pointer;
+      }
+      button.active {
+        background: var(--cyan);
+        color: #fff;
+        border-color: var(--cyan);
+      }
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 370px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .left {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .cmp-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        flex: 1;
+      }
+      .card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .tag {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--cyan-dark);
+        background: var(--cyan-light);
+        padding: 2px 8px;
+        border-radius: 5px;
+      }
+      svg {
+        width: 100%;
+        max-height: 410px;
+        display: block;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #fff;
+        touch-action: none;
+      }
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-left: 5px solid var(--amber);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      aside {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grp {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grp:last-child {
+        border-bottom: none;
+      }
+      .grp-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+      .readout {
+        background: var(--bg-subtle);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.65;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="app-title">D08-04 · 像素覆盖率与 MSAA 反走样教学模拟</div>
+        <div class="app-sub">
+          SVG 交互模拟（非硬件 MSAA）· 拖动三角形斜边端点或点击任意像素格，对比单样本与多样本覆盖率
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button class="sp-btn active" data-n="4">4× MSAA</button>
+        <button class="sp-btn" data-n="8">8× MSAA</button>
+        <button id="btn-reset">重置边缘</button>
+      </div>
+    </header>
+    <main>
+      <section class="left">
+        <div class="cmp-grid">
+          <div class="card">
+            <div class="card-head">
+              <span>1. 单样本（1× 像素中心）</span><span class="tag">无反走样 · 非0即1</span>
+            </div>
+            <svg id="svg-single" viewBox="0 0 400 400"></svg>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span id="msaa-title">2. 多样本（4× MSAA 子样本）</span
+              ><span class="tag" id="msaa-tag">按覆盖比例平均颜色</span>
+            </div>
+            <svg id="svg-msaa" viewBox="0 0 400 400"></svg>
+          </div>
+        </div>
+        <div class="explain-bar">
+          <strong style="color: var(--amber)">原理说明：</strong
+          >单样本只测试像素中心，边缘呈非黑即白的锯齿阶跃；多样本在每个像素内分布多个固定子样本点，按<strong
+            >覆盖样本数 / 总样本数</strong
+          >混合前景与背景色，使斜边过渡平滑。
+        </div>
+      </section>
+      <aside>
+        <div class="grp">
+          <div class="grp-title">1. 选定像素格子信息</div>
+          <div class="readout" id="cell-readout">点击网格中任意像素格查看子样本坐标与覆盖率...</div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">2. 采样点坐标约定（像素内 [0,1]²）</div>
+          <div class="readout" id="pattern-info"></div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">3. 操作提示</div>
+          <p style="font-size: 13px; color: var(--slate); line-height: 1.55">
+            • 拖动网格上的<strong>两个红色端点</strong>改变三角形斜边斜率。<br />
+            • 点击任意像素格查看该格在单样本与多样本下的覆盖详情。
+          </p>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        const N = 8,
+          CELL = 400 / N;
+        const PATTERNS = {
+          4: [
+            [0.375, 0.125],
+            [0.875, 0.375],
+            [0.125, 0.625],
+            [0.625, 0.875],
+          ],
+          8: [
+            [0.5625, 0.3125],
+            [0.4375, 0.6875],
+            [0.8125, 0.5625],
+            [0.1875, 0.4375],
+            [0.3125, 0.1875],
+            [0.6875, 0.8125],
+            [0.9375, 0.125],
+            [0.0625, 0.875],
+          ],
+        };
+        const state = {
+          samples: 4,
+          p1: { x: 48, y: 340 },
+          p2: { x: 352, y: 76 },
+          p3: { x: 380, y: 380 }, // 固定右下角构成三角形
+          selected: { c: 3, r: 4 },
+        };
+
+        const svg1 = document.getElementById('svg-single');
+        const svg2 = document.getElementById('svg-msaa');
+        const cellOut = document.getElementById('cell-readout');
+        const patInfo = document.getElementById('pattern-info');
+
+        function pointInTri(px, py, a, b, c) {
+          const d1 = (px - b.x) * (a.y - b.y) - (a.x - b.x) * (py - b.y);
+          const d2 = (px - c.x) * (b.y - c.y) - (b.x - c.x) * (py - c.y);
+          const d3 = (px - a.x) * (c.y - a.y) - (c.x - a.x) * (py - a.y);
+          return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+        }
+
+        function mixColor(cov) {
+          // 前景青蓝 (17, 135, 155), 背景纯白 (255, 255, 255)
+          const r = Math.round(255 * (1 - cov) + 17 * cov);
+          const g = Math.round(255 * (1 - cov) + 135 * cov);
+          const b = Math.round(255 * (1 - cov) + 155 * cov);
+          return `rgb(${r},${g},${b})`;
+        }
+
+        function renderGrid(svg, pts, isSingle) {
+          const ns = 'http://www.w3.org/2000/svg';
+          svg.innerHTML = '';
+
+          for (let r = 0; r < N; r++) {
+            for (let c = 0; c < N; c++) {
+              let hits = 0;
+              pts.forEach(([sx, sy]) => {
+                if (pointInTri((c + sx) * CELL, (r + sy) * CELL, state.p1, state.p2, state.p3))
+                  hits++;
+              });
+              const cov = hits / pts.length;
+              const rect = document.createElementNS(ns, 'rect');
+              rect.setAttribute('x', c * CELL);
+              rect.setAttribute('y', r * CELL);
+              rect.setAttribute('width', CELL);
+              rect.setAttribute('height', CELL);
+              rect.setAttribute('fill', mixColor(cov));
+              rect.setAttribute(
+                'stroke',
+                state.selected.c === c && state.selected.r === r ? '#D97706' : '#CBD5E1',
+              );
+              rect.setAttribute(
+                'stroke-width',
+                state.selected.c === c && state.selected.r === r ? '3' : '1',
+              );
+              rect.style.cursor = 'pointer';
+              rect.addEventListener('pointerdown', () => {
+                state.selected = { c, r };
+                drawAll();
+              });
+              svg.appendChild(rect);
+
+              // 绘制子样本点
+              pts.forEach(([sx, sy]) => {
+                const px = (c + sx) * CELL,
+                  py = (r + sy) * CELL;
+                const hit = pointInTri(px, py, state.p1, state.p2, state.p3);
+                const dot = document.createElementNS(ns, 'circle');
+                dot.setAttribute('cx', px);
+                dot.setAttribute('cy', py);
+                dot.setAttribute('r', isSingle ? 3.2 : 2.3);
+                dot.setAttribute('fill', hit ? '#153653' : '#94A3B8');
+                dot.style.pointerEvents = 'none';
+                svg.appendChild(dot);
+              });
+            }
+          }
+
+          // 叠加三角形斜边与可拖拽端点
+          const poly = document.createElementNS(ns, 'polygon');
+          poly.setAttribute(
+            'points',
+            `${state.p1.x},${state.p1.y} ${state.p2.x},${state.p2.y} ${state.p3.x},${state.p3.y}`,
+          );
+          poly.setAttribute('fill', 'none');
+          poly.setAttribute('stroke', '#C74B5A');
+          poly.setAttribute('stroke-width', '2.5');
+          poly.style.pointerEvents = 'none';
+          svg.appendChild(poly);
+
+          [state.p1, state.p2].forEach((pt, idx) => {
+            const h = document.createElementNS(ns, 'circle');
+            h.setAttribute('cx', pt.x);
+            h.setAttribute('cy', pt.y);
+            h.setAttribute('r', 8);
+            h.setAttribute('fill', '#C74B5A');
+            h.setAttribute('stroke', '#FFFFFF');
+            h.setAttribute('stroke-width', '2');
+            h.style.cursor = 'grab';
+            h.addEventListener('pointerdown', (e) => {
+              e.stopPropagation();
+              const move = (ev) => {
+                const b = svg.getBoundingClientRect();
+                pt.x = Math.max(8, Math.min(392, ((ev.clientX - b.left) / b.width) * 400));
+                pt.y = Math.max(8, Math.min(392, ((ev.clientY - b.top) / b.height) * 400));
+                drawAll();
+              };
+              const up = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+              };
+              window.addEventListener('pointermove', move);
+              window.addEventListener('pointerup', up);
+            });
+            svg.appendChild(h);
+          });
+        }
+
+        function drawAll() {
+          const pts = PATTERNS[state.samples];
+          renderGrid(svg1, [[0.5, 0.5]], true);
+          renderGrid(svg2, pts, false);
+
+          const { c, r } = state.selected;
+          const hit1 = pointInTri((c + 0.5) * CELL, (r + 0.5) * CELL, state.p1, state.p2, state.p3)
+            ? 1
+            : 0;
+          let hitN = 0;
+          pts.forEach(([sx, sy]) => {
+            if (pointInTri((c + sx) * CELL, (r + sy) * CELL, state.p1, state.p2, state.p3)) hitN++;
+          });
+          const cov = hitN / pts.length;
+          cellOut.innerHTML =
+            `选定格: (列=${c}, 行=${r})<br>` +
+            `1× 单样本覆盖: <strong>${hit1}/1</strong> (${(hit1 * 100).toFixed(0)}%)<br>` +
+            `${state.samples}× MSAA 覆盖: <strong>${hitN}/${pts.length}</strong> (${(cov * 100).toFixed(1)}%)<br>` +
+            `平均输出颜色: <strong>${mixColor(cov)}</strong>`;
+
+          patInfo.innerHTML = pts
+            .map((p, i) => `S${i + 1}: (${p[0].toFixed(3)}, ${p[1].toFixed(3)})`)
+            .join('<br>');
+        }
+
+        document.querySelectorAll('.sp-btn').forEach(
+          (b) =>
+            (b.onclick = () => {
+              state.samples = parseInt(b.dataset.n, 10);
+              document
+                .querySelectorAll('.sp-btn')
+                .forEach((x) => x.classList.toggle('active', x === b));
+              document.getElementById('msaa-title').textContent =
+                `2. 多样本（${state.samples}× MSAA 子样本）`;
+              drawAll();
+            }),
+        );
+        document.getElementById('btn-reset').onclick = () => {
+          state.p1 = { x: 48, y: 340 };
+          state.p2 = { x: 352, y: 76 };
+          state.selected = { c: 3, r: 4 };
+          drawAll();
+        };
+        drawAll();
+      })();
+    </script>
+  </body>
+</html>

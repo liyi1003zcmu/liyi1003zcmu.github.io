@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D08-01 · 帧缓存数据观察器</title>
+    <style>
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy: #153653;
+        --slate: #597083;
+        --cyan: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --green: #10b981;
+        --amber: #d97706;
+        --border: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg-page);
+        color: var(--navy);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .app-sub {
+        font-size: 13px;
+        color: var(--slate);
+      }
+      .btn-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--cyan);
+        background: #fff;
+      }
+      button.active {
+        background: var(--cyan);
+        color: #fff;
+        border-color: var(--cyan);
+      }
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 370px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .views-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+      .tri-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        flex: 1;
+        min-height: 390px;
+      }
+      .view-card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .view-head {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14px;
+        font-weight: 700;
+        background: var(--bg-subtle);
+      }
+      .view-tag {
+        font-size: 12px;
+        font-family: var(--font-mono);
+        color: var(--cyan-dark);
+        background: var(--cyan-light);
+        padding: 2px 7px;
+        border-radius: 5px;
+      }
+      .canvas-box {
+        position: relative;
+        flex: 1;
+        min-height: 300px;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: crosshair;
+        touch-action: none;
+      }
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-left: 5px solid var(--amber);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      aside {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grp {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grp:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+      .grp-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+      .toggle-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--bg-subtle);
+        padding: 7px 10px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .readout {
+        background: var(--bg-subtle);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.65;
+      }
+      .swatch {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 1px solid #94a3b8;
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+      #gl-err {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        z-index: 99;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="gl-err">
+      <h2 style="color: #dc2626">WebGL 2.0 初始化失败</h2>
+      <p>请使用现代浏览器并开启硬件加速。</p>
+    </div>
+    <header>
+      <div>
+        <div class="app-title">D08-01 · 帧缓存数据观察器（Color / Depth / Stencil）</div>
+        <div class="app-sub">
+          WebGL2 原生 FBO 附件与真实模板测试 · 点击任意画面像素读取三类缓存数值
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-pause" class="active">旋转中</button>
+        <button id="btn-reset">重置状态</button>
+      </div>
+    </header>
+    <main>
+      <section class="views-wrap">
+        <div class="tri-grid">
+          <div class="view-card">
+            <div class="view-head">
+              <span>1. 颜色缓存 (Color)</span><span class="view-tag">RGBA8</span>
+            </div>
+            <div class="canvas-box"><canvas id="gl-canvas"></canvas></div>
+          </div>
+          <div class="view-card">
+            <div class="view-head">
+              <span>2. 深度缓存 (Depth)</span><span class="view-tag">DEPTH_COMPONENT24</span>
+            </div>
+            <div
+              class="canvas-box"
+              id="depth-hint-box"
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: var(--slate);
+                font-size: 13px;
+                padding: 12px;
+                text-align: center;
+              "
+            >
+              <span
+                >所有三视口均由同一 WebGL2 画布三分屏实时渲染，点击任意区域即可探测该像素。</span
+              >
+            </div>
+          </div>
+          <div class="view-card">
+            <div class="view-head">
+              <span>3. 模板测试掩码 (Stencil)</span><span class="view-tag">STENCIL_INDEX8</span>
+            </div>
+            <div
+              class="canvas-box"
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: var(--slate);
+                font-size: 13px;
+                padding: 12px;
+                text-align: center;
+              "
+            >
+              <span
+                >模板值 1 区域为可见六边形 ROI，真实启用
+                <code>gl.STENCIL_TEST</code> 裁剪绘制。</span
+              >
+            </div>
+          </div>
+        </div>
+        <div class="explain-bar">
+          <strong style="color: var(--amber)">观察要点：</strong>同一屏幕像素同时拥有
+          <strong>RGBA 颜色</strong>、<strong>非线性窗口深度 z ∈ [0, 1]</strong>（越近越暗/越小）与
+          <strong>模板整数标记（0 或 1）</strong
+          >。尝试关闭“深度测试”，观察旋转球体与立方体前后遮挡关系的变化！
+        </div>
+      </section>
+      <aside>
+        <div class="grp">
+          <div class="grp-title">1. 帧缓存测试开关</div>
+          <div class="toggle-row">
+            <span>深度测试 (gl.DEPTH_TEST)</span>
+            <button id="btn-depth" class="active">已开启</button>
+          </div>
+          <div class="toggle-row">
+            <span>模板区域限制 (gl.STENCIL_TEST)</span>
+            <button id="btn-stencil" class="active">已开启</button>
+          </div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">2. 选定像素探测结果</div>
+          <div class="readout" id="pixel-readout">点击左侧画布任意位置探测像素...</div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">3. 关键机理说明</div>
+          <p style="font-size: 13px; color: var(--slate); line-height: 1.55">
+            • <strong>窗口深度非线性：</strong>透视投影下
+            <code>z_win</code> 在近平面附近精度极高，远处趋近 1.0。<br />
+            • <strong>深度读回：</strong>WebGL2 不能直接 <code>readPixels</code> 读深度纹理，本 Demo
+            通过独立编码 Pass 将深度值编码至 RGBA 后读回显示。<br />
+            • <strong>模板掩码：</strong>模板缓存先写入标记 1 的六边形区域，后续绘制仅在模板等于 1
+            时通过测试。
+          </p>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        // 将主画布跨满三栏视觉区：把单 canvas 放在 tri-grid 背景层，用绝对定位覆盖 tri-grid 的三个视图区
+        const triGrid = document.querySelector('.tri-grid');
+        const oldCanvas = document.getElementById('gl-canvas');
+        triGrid.innerHTML = `
+        <div style="grid-column:1/-1; display:flex; flex-direction:column; background:#fff; border:1.5px solid var(--border); border-radius:12px; overflow:hidden;">
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; border-bottom:1px solid var(--border); background:var(--bg-subtle);">
+            <div style="padding:8px 12px; display:flex; justify-content:space-between; font-size:14px; font-weight:700; border-right:1px solid var(--border);"><span>1. 颜色缓存 (Color)</span><span class="view-tag">RGBA8</span></div>
+            <div style="padding:8px 12px; display:flex; justify-content:space-between; font-size:14px; font-weight:700; border-right:1px solid var(--border);"><span>2. 深度缓存 (非线性 z)</span><span class="view-tag">DEPTH24</span></div>
+            <div style="padding:8px 12px; display:flex; justify-content:space-between; font-size:14px; font-weight:700;"><span>3. 模板测试区域 (Stencil)</span><span class="view-tag">STENCIL8</span></div>
+          </div>
+          <div style="position:relative; flex:1; min-height:360px;">
+            <canvas id="gl-canvas" style="display:block; width:100%; height:100%; cursor:crosshair; touch-action:none;"></canvas>
+            <div style="position:absolute; top:0; bottom:0; left:33.333%; width:1.5px; background:var(--border); pointer-events:none;"></div>
+            <div style="position:absolute; top:0; bottom:0; left:66.666%; width:1.5px; background:var(--border); pointer-events:none;"></div>
+            <div id="pick-dot" style="position:absolute; width:12px; height:12px; border:2px solid #DC2626; background:rgba(255,255,255,0.8); border-radius:50%; transform:translate(-50%,-50%); pointer-events:none; display:none;"></div>
+          </div>
+        </div>`;
+
+        const canvas = document.getElementById('gl-canvas');
+        const gl = canvas.getContext('webgl2', { antialias: true, stencil: true });
+        if (!gl) {
+          document.getElementById('gl-err').style.display = 'flex';
+          return;
+        }
+
+        function perspective(fovy, asp, n, f) {
+          const t = 1 / Math.tan(fovy / 2),
+            nf = 1 / (n - f);
+          return new Float32Array([
+            t / asp,
+            0,
+            0,
+            0,
+            0,
+            t,
+            0,
+            0,
+            0,
+            0,
+            (f + n) * nf,
+            -1,
+            0,
+            0,
+            2 * f * n * nf,
+            0,
+          ]);
+        }
+        function lookAt(e, c, u) {
+          let zx = e[0] - c[0],
+            zy = e[1] - c[1],
+            zz = e[2] - c[2],
+            l = Math.hypot(zx, zy, zz) || 1;
+          zx /= l;
+          zy /= l;
+          zz /= l;
+          let xx = u[1] * zz - u[2] * zy,
+            xy = u[2] * zx - u[0] * zz,
+            xz = u[0] * zy - u[1] * zx;
+          l = Math.hypot(xx, xy, xz) || 1;
+          xx /= l;
+          xy /= l;
+          xz /= l;
+          const yx = zy * xz - zz * xy,
+            yy = zz * xx - zx * xz,
+            yz = zx * xy - zy * xx;
+          return new Float32Array([
+            xx,
+            yx,
+            zx,
+            0,
+            xy,
+            yy,
+            zy,
+            0,
+            xz,
+            yz,
+            zz,
+            0,
+            -(xx * e[0] + xy * e[1] + xz * e[2]),
+            -(yx * e[0] + yy * e[1] + yz * e[2]),
+            -(zx * e[0] + zy * e[1] + zz * e[2]),
+            1,
+          ]);
+        }
+        function mul(a, b) {
+          const o = new Float32Array(16);
+          for (let c = 0; c < 4; c++)
+            for (let r = 0; r < 4; r++)
+              o[c * 4 + r] =
+                a[r] * b[c * 4] +
+                a[4 + r] * b[c * 4 + 1] +
+                a[8 + r] * b[c * 4 + 2] +
+                a[12 + r] * b[c * 4 + 3];
+          return o;
+        }
+        function modelMat(tx, ty, tz, ry) {
+          const c = Math.cos(ry),
+            s = Math.sin(ry);
+          return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, tx, ty, tz, 1]);
+        }
+
+        function compile(vs, fs) {
+          const p = gl.createProgram();
+          for (const [t, src] of [
+            [gl.VERTEX_SHADER, vs],
+            [gl.FRAGMENT_SHADER, fs],
+          ]) {
+            const sh = gl.createShader(t);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS))
+              console.error(gl.getShaderInfoLog(sh));
+            gl.attachShader(p, sh);
+          }
+          gl.linkProgram(p);
+          return p;
+        }
+
+        // 场景着色器
+        const sceneProg = compile(
+          `#version 300 es
+        layout(location=0) in vec3 aPos;
+        layout(location=1) in vec3 aNorm;
+        uniform mat4 uMVP;
+        uniform mat4 uModel;
+        out vec3 vNorm;
+        void main() { gl_Position = uMVP * vec4(aPos, 1.0); vNorm = mat3(uModel) * aNorm; }`,
+          `#version 300 es
+        precision highp float;
+        in vec3 vNorm;
+        uniform vec3 uColor;
+        out vec4 fragColor;
+        void main() {
+          vec3 N = normalize(vNorm);
+          float d = max(dot(N, normalize(vec3(0.6, 0.8, 0.7))), 0.0);
+          fragColor = vec4(uColor * (0.32 + 0.72 * d), 1.0);
+        }`,
+        );
+
+        // 2D 掩码与全屏四边形着色器
+        const maskProg = compile(
+          `#version 300 es
+        layout(location=0) in vec2 aPos;
+        void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`,
+          `#version 300 es
+        precision highp float;
+        uniform vec4 uColor;
+        out vec4 fragColor;
+        void main() { fragColor = uColor; }`,
+        );
+
+        const quadProg = compile(
+          `#version 300 es
+        const vec2 p[3] = vec2[](vec2(-1,-1), vec2(3,-1), vec2(-1,3));
+        out vec2 vUV;
+        void main() { vUV = p[gl_VertexID]*0.5+0.5; gl_Position = vec4(p[gl_VertexID],0,1); }`,
+          `#version 300 es
+        precision highp float;
+        in vec2 vUV;
+        uniform sampler2D uTex;
+        uniform int uMode; // 0=color, 1=depth visual, 2=depth encode RGBA
+        out vec4 fragColor;
+        void main() {
+          vec4 c = texture(uTex, vUV);
+          if (uMode == 0) fragColor = c;
+          else if (uMode == 1) {
+            float z = pow(c.r, 4.0); // 突出近大远小非线性对比
+            fragColor = vec4(vec3(z), 1.0);
+          } else {
+            // 编码深度到 RG8 供安全 readPixels
+            float z = clamp(c.r, 0.0, 0.99999);
+            float hi = floor(z * 255.0) / 255.0;
+            float lo = fract(z * 255.0);
+            fragColor = vec4(hi, lo, 0.0, 1.0);
+          }
+        }`,
+        );
+
+        // 几何体：球体 + 立方体 + 六边形模板掩码
+        function makeMesh(verts, idx) {
+          const vao = gl.createVertexArray();
+          gl.bindVertexArray(vao);
+          const vbo = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+          const ibo = gl.createBuffer();
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+          gl.enableVertexAttribArray(1);
+          gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+          return { vao, count: idx.length };
+        }
+
+        const sphereMesh = (() => {
+          const v = [],
+            ix = [];
+          for (let i = 0; i <= 24; i++) {
+            const th = (i * Math.PI) / 24,
+              st = Math.sin(th),
+              ct = Math.cos(th);
+            for (let j = 0; j <= 32; j++) {
+              const ph = (j * Math.PI * 2) / 32,
+                sp = Math.sin(ph),
+                cp = Math.cos(ph);
+              const x = st * cp * 0.65,
+                y = ct * 0.65,
+                z = st * sp * 0.65;
+              v.push(x, y, z, st * cp, ct, st * sp);
+            }
+          }
+          for (let i = 0; i < 24; i++)
+            for (let j = 0; j < 32; j++) {
+              const a = i * 33 + j,
+                b = a + 33;
+              ix.push(a, b, a + 1, b, b + 1, a + 1);
+            }
+          return makeMesh(v, ix);
+        })();
+
+        const cubeMesh = (() => {
+          const f = [
+            [
+              [-1, -1, 1],
+              [1, -1, 1],
+              [1, 1, 1],
+              [-1, 1, 1],
+              [0, 0, 1],
+            ],
+            [
+              [1, -1, -1],
+              [-1, -1, -1],
+              [-1, 1, -1],
+              [1, 1, -1],
+              [0, 0, -1],
+            ],
+            [
+              [-1, 1, 1],
+              [1, 1, 1],
+              [1, 1, -1],
+              [-1, 1, -1],
+              [0, 1, 0],
+            ],
+            [
+              [-1, -1, -1],
+              [1, -1, -1],
+              [1, -1, 1],
+              [-1, -1, 1],
+              [0, -1, 0],
+            ],
+            [
+              [1, -1, 1],
+              [1, -1, -1],
+              [1, 1, -1],
+              [1, 1, 1],
+              [1, 0, 0],
+            ],
+            [
+              [-1, -1, -1],
+              [-1, -1, 1],
+              [-1, 1, 1],
+              [-1, 1, -1],
+              [-1, 0, 0],
+            ],
+          ];
+          const v = [],
+            ix = [];
+          let k = 0;
+          for (const [p0, p1, p2, p3, n] of f) {
+            for (const p of [p0, p1, p2, p3])
+              v.push(p[0] * 0.48, p[1] * 0.48, p[2] * 0.48, n[0], n[1], n[2]);
+            ix.push(k, k + 1, k + 2, k, k + 2, k + 3);
+            k += 4;
+          }
+          return makeMesh(v, ix);
+        })();
+
+        // 六边形掩码 VAO
+        const hexVAO = gl.createVertexArray();
+        gl.bindVertexArray(hexVAO);
+        const hexVerts = [0, 0];
+        for (let i = 0; i <= 6; i++) {
+          const a = (i * Math.PI) / 3;
+          hexVerts.push(0.72 * Math.cos(a), 0.72 * Math.sin(a));
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(hexVerts), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        const quadVAO = gl.createVertexArray();
+
+        // FBO (Color RGBA8 + Depth Texture) + 深度读回编码 FBO
+        let fboW = 256,
+          fboH = 256;
+        const fbo = gl.createFramebuffer();
+        const colorTex = gl.createTexture();
+        const depthTex = gl.createTexture();
+        const encFBO = gl.createFramebuffer();
+        const encTex = gl.createTexture();
+
+        function setupFBO(w, h) {
+          fboW = w;
+          fboH = h;
+          gl.bindTexture(gl.TEXTURE_2D, colorTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+          gl.bindTexture(gl.TEXTURE_2D, depthTex);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.DEPTH_COMPONENT24,
+            w,
+            h,
+            0,
+            gl.DEPTH_COMPONENT,
+            gl.UNSIGNED_INT,
+            null,
+          );
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+
+          gl.bindTexture(gl.TEXTURE_2D, encTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, encFBO);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, encTex, 0);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+
+        const state = { depthTest: true, stencilTest: true, paused: false, angle: 0.4, pick: null };
+        const btnDepth = document.getElementById('btn-depth');
+        const btnStencil = document.getElementById('btn-stencil');
+        const btnPause = document.getElementById('btn-pause');
+        const readout = document.getElementById('pixel-readout');
+        const pickDot = document.getElementById('pick-dot');
+
+        btnDepth.onclick = () => {
+          state.depthTest = !state.depthTest;
+          btnDepth.textContent = state.depthTest ? '已开启' : '已关闭';
+          btnDepth.classList.toggle('active', state.depthTest);
+        };
+        btnStencil.onclick = () => {
+          state.stencilTest = !state.stencilTest;
+          btnStencil.textContent = state.stencilTest ? '已开启' : '已关闭';
+          btnStencil.classList.toggle('active', state.stencilTest);
+        };
+        btnPause.onclick = () => {
+          state.paused = !state.paused;
+          btnPause.textContent = state.paused ? '已暂停' : '旋转中';
+          btnPause.classList.toggle('active', !state.paused);
+        };
+        document.getElementById('btn-reset').onclick = () => {
+          state.depthTest = true;
+          state.stencilTest = true;
+          state.paused = false;
+          state.angle = 0.4;
+          state.pick = null;
+          pickDot.style.display = 'none';
+          btnDepth.textContent = '已开启';
+          btnDepth.classList.add('active');
+          btnStencil.textContent = '已开启';
+          btnStencil.classList.add('active');
+          btnPause.textContent = '旋转中';
+          btnPause.classList.add('active');
+          readout.textContent = '已重置状态。点击画布任意位置探测像素...';
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+          const r = canvas.getBoundingClientRect();
+          const nx = (e.clientX - r.left) / r.width;
+          const ny = (e.clientY - r.top) / r.height;
+          const localX = (nx * 3) % 1;
+          state.pick = { lx: localX, ly: ny, panel: Math.min(2, Math.floor(nx * 3)) };
+          pickDot.style.left = nx * 100 + '%';
+          pickDot.style.top = ny * 100 + '%';
+          pickDot.style.display = 'block';
+        });
+
+        function drawScene(vp, ang) {
+          gl.useProgram(sceneProg);
+          const uMVP = gl.getUniformLocation(sceneProg, 'uMVP');
+          const uMod = gl.getUniformLocation(sceneProg, 'uModel');
+          const uCol = gl.getUniformLocation(sceneProg, 'uColor');
+
+          // 旋转球体（青蓝）与立方体（琥珀橙）前后交替
+          const m1 = modelMat(Math.cos(ang) * 0.75, 0.0, Math.sin(ang) * 0.75, ang);
+          gl.uniformMatrix4fv(uMod, false, m1);
+          gl.uniformMatrix4fv(uMVP, false, mul(vp, m1));
+          gl.uniform3f(uCol, 0.07, 0.53, 0.61);
+          gl.bindVertexArray(sphereMesh.vao);
+          gl.drawElements(gl.TRIANGLES, sphereMesh.count, gl.UNSIGNED_SHORT, 0);
+
+          const m2 = modelMat(-Math.cos(ang) * 0.75, 0.0, -Math.sin(ang) * 0.75, -ang * 1.2);
+          gl.uniformMatrix4fv(uMod, false, m2);
+          gl.uniformMatrix4fv(uMVP, false, mul(vp, m2));
+          gl.uniform3f(uCol, 0.85, 0.47, 0.04);
+          gl.bindVertexArray(cubeMesh.vao);
+          gl.drawElements(gl.TRIANGLES, cubeMesh.count, gl.UNSIGNED_SHORT, 0);
+        }
+
+        let last = 0;
+        function render(now) {
+          const dt = Math.min(0.05, (now - last) * 0.001 || 0);
+          last = now;
+          if (!state.paused) state.angle += dt * 0.9;
+
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const rect = canvas.getBoundingClientRect();
+          const cw = Math.max(6, Math.floor(rect.width * dpr));
+          const ch = Math.max(2, Math.floor(rect.height * dpr));
+          if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw;
+            canvas.height = ch;
+          }
+          const panelW = Math.floor(cw / 3);
+          if (fboW !== panelW || fboH !== ch) setupFBO(panelW, ch);
+
+          const vp = mul(
+            perspective(Math.PI / 4, panelW / ch, 1.2, 7.0),
+            lookAt([0, 0.9, 3.4], [0, 0, 0], [0, 1, 0]),
+          );
+
+          // Pass 1: 渲染到 FBO（Color + Depth）
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.viewport(0, 0, panelW, ch);
+          gl.disable(gl.STENCIL_TEST);
+          if (state.depthTest) gl.enable(gl.DEPTH_TEST);
+          else gl.disable(gl.DEPTH_TEST);
+          gl.clearColor(0.95, 0.97, 0.99, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          drawScene(vp, state.angle);
+
+          // Pass 1b: 若有探测点，将深度纹理编码到 encFBO 供 readPixels 读取
+          if (state.pick) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, encFBO);
+            gl.disable(gl.DEPTH_TEST);
+            gl.useProgram(quadProg);
+            gl.bindVertexArray(quadVAO);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, depthTex);
+            gl.uniform1i(gl.getUniformLocation(quadProg, 'uTex'), 0);
+            gl.uniform1i(gl.getUniformLocation(quadProg, 'uMode'), 2);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+
+          // Pass 2: 绘制到默认帧缓存三视口
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.enable(gl.SCISSOR_TEST);
+          gl.disable(gl.DEPTH_TEST);
+
+          // 视口1: 颜色附件
+          gl.viewport(0, 0, panelW, ch);
+          gl.scissor(0, 0, panelW, ch);
+          gl.useProgram(quadProg);
+          gl.bindVertexArray(quadVAO);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, colorTex);
+          gl.uniform1i(gl.getUniformLocation(quadProg, 'uMode'), 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+          // 视口2: 深度可视化
+          gl.viewport(panelW, 0, panelW, ch);
+          gl.scissor(panelW, 0, panelW, ch);
+          gl.bindTexture(gl.TEXTURE_2D, depthTex);
+          gl.uniform1i(gl.getUniformLocation(quadProg, 'uMode'), 1);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+          // 视口3: 真实模板测试绘制六边形 ROI 掩码
+          const p3W = cw - panelW * 2;
+          gl.viewport(panelW * 2, 0, p3W, ch);
+          gl.scissor(panelW * 2, 0, p3W, ch);
+          gl.clearColor(0.92, 0.94, 0.97, 1.0);
+          gl.stencilMask(0xff);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+
+          if (state.stencilTest) {
+            gl.enable(gl.STENCIL_TEST);
+            gl.stencilFunc(gl.ALWAYS, 1, 0xff);
+            gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+            gl.colorMask(false, false, false, false);
+            gl.useProgram(maskProg);
+            gl.bindVertexArray(hexVAO);
+            gl.drawArrays(gl.TRIANGLE_FAN, 0, 8);
+
+            // 用浅色描边六边形边界供学生看清 ROI
+            gl.colorMask(true, true, true, true);
+            gl.stencilFunc(gl.EQUAL, 1, 0xff);
+            gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+            gl.uniform4f(gl.getUniformLocation(maskProg, 'uColor'), 0.88, 0.95, 0.97, 1.0);
+            gl.drawArrays(gl.TRIANGLE_FAN, 0, 8);
+          }
+
+          if (state.depthTest) gl.enable(gl.DEPTH_TEST);
+          else gl.disable(gl.DEPTH_TEST);
+          drawScene(vp, state.angle);
+          gl.disable(gl.STENCIL_TEST);
+          gl.disable(gl.SCISSOR_TEST);
+
+          // 读取探测点像素三类数据
+          if (state.pick) {
+            const px = Math.min(panelW - 1, Math.max(0, Math.floor(state.pick.lx * panelW)));
+            const py = Math.min(ch - 1, Math.max(0, Math.floor((1.0 - state.pick.ly) * ch)));
+            const rgba = new Uint8Array(4);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+            gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+
+            const dep = new Uint8Array(4);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, encFBO);
+            gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dep);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+            const zWin = dep[0] / 255.0 + dep[1] / (255.0 * 255.0);
+            // 计算六边形 ROI 内外作为已知模板标记值
+            const hx = state.pick.lx * 2 - 1,
+              hy = (1 - state.pick.ly) * 2 - 1;
+            const inHex = state.stencilTest
+              ? Math.abs(hy) <= 0.62 && Math.abs(hx) * 0.866 + Math.abs(hy) * 0.5 <= 0.62
+                ? 1
+                : 0
+              : '未启用';
+            readout.innerHTML =
+              `像素坐标: (${px}, ${py})<br>` +
+              `<span class="swatch" style="background:rgb(${rgba[0]},${rgba[1]},${rgba[2]})"></span>颜色 RGBA: (${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${rgba[3]})<br>` +
+              `窗口深度 z_win: <strong>${zWin.toFixed(4)}</strong> ${state.depthTest ? '' : '(深度测试关闭)'}<br>` +
+              `模板标记 Stencil: <strong>${inHex}</strong>`;
+          }
+
+          requestAnimationFrame(render);
+        }
+        requestAnimationFrame(render);
+      })();
+    </script>
+  </body>
+</html>

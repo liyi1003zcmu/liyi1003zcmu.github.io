@@ -29,7 +29,7 @@ objectives:
   ]
 prerequisites: [程序设计基础, 线性代数基础, 基础数据结构]
 teachers: [lameduck]
-updatedDate: 2026-12-02
+updatedDate: 2026-12-04
 ---
 
 ## 课程简介
@@ -94,13 +94,15 @@ updatedDate: 2026-12-02
    - [第三讲：如何用 WebGL2 完成一次纹理映射？](/slides/computer-graphics/ch07/lecture-7-3.html)
    - [第四讲：纹理为什么会模糊、闪烁或重复？](/slides/computer-graphics/ch07/lecture-7-4.html)
    - [第五讲：纹理如何产生更复杂的真实感效果？](/slides/computer-graphics/ch07/lecture-7-5.html)
-8. **使用帧缓存（介绍）**：Alpha 混合、FBO 离屏渲染、图像后处理与拾取
+8. **使用帧缓存（介绍）**：颜色、深度与模板缓存、Alpha 混合、MSAA、FBO 离屏渲染、图像后处理与阴影贴图
+   - [第一讲：帧缓存基础与像素处理](/slides/computer-graphics/ch08/lecture-8-1.html)
+   - [第二讲：离屏帧缓存与多通道绘制](/slides/computer-graphics/ch08/lecture-8-2.html)
 9. **层级建模方法（介绍）**：实例变换、树结构、递归遍历与场景图
 10. **从几何到像素（教材第 12 章）**：裁剪、光栅化、Z-Buffer 与反走样
 
 ## 课件资源
 
-第〇章课程概述以及第一至第七章已发布的课件均可从上方章节目录直接打开，也可在[教学资源页](/resources/)按“计算机图形学”筛选。第一章课件中的视频暂以封面图占位，外链就绪后补充。
+第〇章课程概述以及第一至第八章已发布的课件均可从上方章节目录直接打开，也可在[教学资源页](/resources/)按“计算机图形学”筛选。第一章课件中的视频暂以封面图占位，外链就绪后补充。
 
 ## Demo 与配套代码
 
@@ -192,6 +194,39 @@ updatedDate: 2026-12-02
 
 像素与纹素、UV 角点、中间体映射、WebGL2 纹理代码对照、纹理滤波以及环境反射与法线扰动的六个互动实验可从对应课件打开。
 
+### 第八章：使用帧缓存
+
+九个互动实验可从对应课件打开，涵盖帧缓存数据、Alpha 混合、透明对象、MSAA、卷积滤波、FBO、图像后处理、Ping-pong 扩散和阴影贴图。
+
+#### 透明与滤波
+
+- 半透明立方体：[运行 Demo](/slides/computer-graphics/code-demos/chap8/cubet.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/cubet.js)
+- Sombrero 函数图像：[运行 Demo](/slides/computer-graphics/code-demos/chap8/hatImage1.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/hatImage1.js)
+- Sombrero 函数图像（版本 2）：[运行 Demo](/slides/computer-graphics/code-demos/chap8/hatImage2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/hatImage2.js)
+- 夏威夷地形图像：[运行 Demo](/slides/computer-graphics/code-demos/chap8/hawaiiImage.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/hawaiiImage.js)
+- 夏威夷地形 Sobel 边缘增强：[运行 Demo](/slides/computer-graphics/code-demos/chap8/hawaiiIsobel.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/hawaiisobel.js)
+
+#### 离屏渲染与迭代
+
+- 将 Sierpinski 镂垫渲染到纹理：[运行 Demo](/slides/computer-graphics/code-demos/chap8/render1.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/render1.js)
+- 将三角形渲染到纹理：[运行 Demo](/slides/computer-graphics/code-demos/chap8/render1v2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/render1v2.js)
+- 离屏三角形与二次绘制：[运行 Demo](/slides/computer-graphics/code-demos/chap8/render2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/render2.js)
+- Sierpinski 镂垫的迭代扩散：[运行 Demo](/slides/computer-graphics/code-demos/chap8/render3.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/render3.js)
+- 三角形的迭代扩散：[运行 Demo](/slides/computer-graphics/code-demos/chap8/render4.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/render4.js)
+- 仅首帧绘制三角形的迭代扩散：[运行 Demo](/slides/computer-graphics/code-demos/chap8/render5.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/render5.js)
+- 粒子轨迹与 Ping-pong 扩散：[运行 Demo](/slides/computer-graphics/code-demos/chap8/particleDiffusion.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/particleDiffusion.js)
+
+#### 拾取、投影纹理与阴影
+
+- 按面拾取旋转立方体：[运行 Demo](/slides/computer-graphics/code-demos/chap8/pickCube.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/pickCube.js)
+- 按面拾取带光照的立方体：[运行 Demo](/slides/computer-graphics/code-demos/chap8/pickCube2.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/pickCube2.js)
+- 立方体材质与拾取结果显示：[运行 Demo](/slides/computer-graphics/code-demos/chap8/pickCube3.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/pickCube3.js)
+- 立方体面名称显示：[运行 Demo](/slides/computer-graphics/code-demos/chap8/pickCube4.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/pickCube4.js)
+- 立方体拾取（版本 5）：[运行 Demo](/slides/computer-graphics/code-demos/chap8/pickCube5.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/pickCube5.js)
+- 立方体拾取（版本 6）：[运行 Demo](/slides/computer-graphics/code-demos/chap8/pickCube6.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/pickCube6.js)
+- 立方体投影纹理：[运行 Demo](/slides/computer-graphics/code-demos/chap8/projectiveTexture.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/projectiveTexture.js)
+- 阴影贴图：[运行 Demo](/slides/computer-graphics/code-demos/chap8/shadowMap.html) · [查看源码](/slides/computer-graphics/code-demos/js/ch08/shadowMap.js)
+
 ## 实验任务
 
 实验将围绕 WebGL 基础、二维与三维变换、观察与投影、光照着色、纹理映射及基础光栅算法逐步展开。每次实验必须按照统一要求完成邮件与课程平台双渠道提交，并检查压缩包命名、目录结构和运行入口。
@@ -213,6 +248,8 @@ updatedDate: 2026-12-02
 - Khronos WebGL 官方文档及课程讲义。
 
 ## 更新记录
+
+- 2026-12-04：发布第八章两讲课件、九个互动实验及 20 个 WebGL2 代码示例。
 
 - 2026-12-02：发布第七章五讲课件、六个互动实验及 18 个 WebGL2 纹理映射代码示例。
 

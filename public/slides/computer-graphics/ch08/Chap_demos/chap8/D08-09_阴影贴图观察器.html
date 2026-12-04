@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D08-09 · 阴影贴图观察器</title>
+    <style>
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy: #153653;
+        --slate: #597083;
+        --cyan: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --amber: #d97706;
+        --border: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg-page);
+        color: var(--navy);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .app-sub {
+        font-size: 13px;
+        color: var(--slate);
+      }
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+        cursor: pointer;
+      }
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 380px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .left {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1;
+      }
+      canvas {
+        width: 100%;
+        height: 420px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        display: block;
+        cursor: grab;
+        touch-action: none;
+      }
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-left: 5px solid var(--amber);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      aside {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grp {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grp:last-child {
+        border-bottom: none;
+      }
+      .grp-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--cyan);
+      }
+      select {
+        width: 100%;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 6px 10px;
+        border-radius: 7px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+      }
+      .val-tag {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        color: var(--cyan-dark);
+        background: var(--cyan-light);
+        padding: 1px 7px;
+        border-radius: 5px;
+      }
+      #gl-err {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        z-index: 99;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="gl-err"><h2 style="color: #dc2626">WebGL 2.0 初始化失败</h2></div>
+    <header>
+      <div>
+        <div class="app-title">D08-09 · 阴影贴图观察器（Shadow Mapping 两阶段渲染）</div>
+        <div class="app-sub">
+          WebGL2 纯深度纹理 FBO（drawBuffers NONE）· 左：光源视角深度图 ｜ 右：相机视角实时阴影
+        </div>
+      </div>
+      <button id="btn-reset">重置默认参数</button>
+    </header>
+    <main>
+      <section class="left">
+        <div class="card">
+          <div
+            style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 700"
+          >
+            <span>左视口：Pass 1 光源正交深度贴图 (Shadow Map)</span>
+            <span>右视口：Pass 2 相机场景（z_point − bias &gt; z_map 判为阴影）</span>
+          </div>
+          <canvas id="gl-canvas"></canvas>
+        </div>
+        <div class="explain-bar">
+          <strong style="color: var(--amber)">原理与调参：</strong>将 <code>Bias</code> 调为
+          <code>0</code> 可观察地面出现“阴影粉刺（Shadow Acne）”；将分辨率调低至
+          <code>64×64</code> 可观察阴影边缘锯齿。投影视锥外默认不判为阴影且保留环境光。
+        </div>
+      </section>
+      <aside>
+        <div class="grp">
+          <div class="grp-title">1. 光源方向与深度图分辨率</div>
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              font-size: 13.5px;
+              font-weight: 600;
+            "
+          >
+            <span>光源方位角</span><span class="val-tag" id="val-ang">38°</span>
+          </div>
+          <input type="range" id="rng-ang" min="-75" max="75" step="1" value="38" />
+          <label style="font-size: 13.5px; font-weight: 600">Shadow Map 分辨率</label>
+          <select id="sel-res">
+            <option value="64">64 × 64（低分辨率锯齿明显）</option>
+            <option value="256">256 × 256</option>
+            <option value="512" selected>512 × 512（清晰标准）</option>
+            <option value="1024">1024 × 1024</option>
+          </select>
+        </div>
+        <div class="grp">
+          <div class="grp-title">2. 深度偏移 Bias（防自遮挡粉刺）</div>
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              font-size: 13.5px;
+              font-weight: 600;
+            "
+          >
+            <span>Depth Bias</span><span class="val-tag" id="val-bias">0.006</span>
+          </div>
+          <input type="range" id="rng-bias" min="0" max="0.03" step="0.001" value="0.006" />
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        const canvas = document.getElementById('gl-canvas');
+        const gl = canvas.getContext('webgl2', { antialias: true });
+        if (!gl) {
+          document.getElementById('gl-err').style.display = 'flex';
+          return;
+        }
+
+        function perspective(fovy, asp, n, f) {
+          const t = 1 / Math.tan(fovy / 2),
+            nf = 1 / (n - f);
+          return new Float32Array([
+            t / asp,
+            0,
+            0,
+            0,
+            0,
+            t,
+            0,
+            0,
+            0,
+            0,
+            (f + n) * nf,
+            -1,
+            0,
+            0,
+            2 * f * n * nf,
+            0,
+          ]);
+        }
+        function ortho(l, r, b, t, n, f) {
+          const rl = 1 / (r - l),
+            tb = 1 / (t - b),
+            fn = 1 / (f - n);
+          return new Float32Array([
+            2 * rl,
+            0,
+            0,
+            0,
+            0,
+            2 * tb,
+            0,
+            0,
+            0,
+            0,
+            -2 * fn,
+            0,
+            -(r + l) * rl,
+            -(t + b) * tb,
+            -(f + n) * fn,
+            1,
+          ]);
+        }
+        function lookAt(e, c, u) {
+          let zx = e[0] - c[0],
+            zy = e[1] - c[1],
+            zz = e[2] - c[2],
+            l = Math.hypot(zx, zy, zz) || 1;
+          zx /= l;
+          zy /= l;
+          zz /= l;
+          let xx = u[1] * zz - u[2] * zy,
+            xy = u[2] * zx - u[0] * zz,
+            xz = u[0] * zy - u[1] * zx;
+          l = Math.hypot(xx, xy, xz) || 1;
+          xx /= l;
+          xy /= l;
+          xz /= l;
+          const yx = zy * xz - zz * xy,
+            yy = zz * xx - zx * xz,
+            yz = zx * xy - zy * xx;
+          return new Float32Array([
+            xx,
+            yx,
+            zx,
+            0,
+            xy,
+            yy,
+            zy,
+            0,
+            xz,
+            yz,
+            zz,
+            0,
+            -(xx * e[0] + xy * e[1] + xz * e[2]),
+            -(yx * e[0] + yy * e[1] + yz * e[2]),
+            -(zx * e[0] + zy * e[1] + zz * e[2]),
+            1,
+          ]);
+        }
+        function mul(a, b) {
+          const o = new Float32Array(16);
+          for (let c = 0; c < 4; c++)
+            for (let r = 0; r < 4; r++)
+              o[c * 4 + r] =
+                a[r] * b[c * 4] +
+                a[4 + r] * b[c * 4 + 1] +
+                a[8 + r] * b[c * 4 + 2] +
+                a[12 + r] * b[c * 4 + 3];
+          return o;
+        }
+
+        function compile(vs, fs) {
+          const p = gl.createProgram();
+          for (const [t, s] of [
+            [gl.VERTEX_SHADER, vs],
+            [gl.FRAGMENT_SHADER, fs],
+          ]) {
+            const sh = gl.createShader(t);
+            gl.shaderSource(sh, s);
+            gl.compileShader(sh);
+            gl.attachShader(p, sh);
+          }
+          gl.linkProgram(p);
+          return p;
+        }
+
+        const depthProg = compile(
+          `#version 300 es
+        layout(location=0) in vec3 aPos;
+        uniform mat4 uLightMVP;
+        void main(){ gl_Position = uLightMVP * vec4(aPos, 1.0); }`,
+          `#version 300 es
+        precision highp float;
+        void main(){}`,
+        );
+
+        const visDepthProg = compile(
+          `#version 300 es
+        const vec2 p[3]=vec2[](vec2(-1,-1),vec2(3,-1),vec2(-1,3));
+        out vec2 vUV;
+        void main(){ vUV=p[gl_VertexID]*0.5+0.5; gl_Position=vec4(p[gl_VertexID],0,1); }`,
+          `#version 300 es
+        precision highp float;
+        in vec2 vUV;
+        uniform sampler2D uMap;
+        out vec4 fragColor;
+        void main(){ float d = texture(uMap, vUV).r; fragColor = vec4(vec3(d), 1.0); }`,
+        );
+
+        const litProg = compile(
+          `#version 300 es
+        layout(location=0) in vec3 aPos;
+        layout(location=1) in vec3 aNorm;
+        uniform mat4 uCamMVP, uLightVP;
+        out vec3 vN, vPos;
+        out vec4 vLightClip;
+        void main() {
+          vPos = aPos; vN = aNorm;
+          vLightClip = uLightVP * vec4(aPos, 1.0);
+          gl_Position = uCamMVP * vec4(aPos, 1.0);
+        }`,
+          `#version 300 es
+        precision highp float;
+        in vec3 vN, vPos;
+        in vec4 vLightClip;
+        uniform sampler2D uShadowMap;
+        uniform vec3 uColor, uLightDir;
+        uniform float uBias;
+        out vec4 fragColor;
+        void main() {
+          vec3 N = normalize(vN), L = normalize(uLightDir);
+          float diff = max(dot(N, L), 0.0);
+          vec3 proj = (vLightClip.xyz / vLightClip.w) * 0.5 + 0.5;
+          float shadow = 0.0;
+          if (proj.x >= 0.0 && proj.x <= 1.0 && proj.y >= 0.0 && proj.y <= 1.0 && proj.z <= 1.0) {
+            float zMap = texture(uShadowMap, proj.xy).r;
+            shadow = (proj.z - uBias > zMap) ? 1.0 : 0.0;
+          }
+          // 保留环境光，不清零
+          vec3 col = uColor * (0.28 + (1.0 - shadow) * 0.72 * diff);
+          fragColor = vec4(col, 1.0);
+        }`,
+        );
+
+        function makeVAO(v, ix) {
+          const vao = gl.createVertexArray();
+          gl.bindVertexArray(vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+          gl.enableVertexAttribArray(1);
+          gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+          return { vao, count: ix.length };
+        }
+
+        const cube = (() => {
+          const f = [
+            [
+              [-1, -1, 1],
+              [1, -1, 1],
+              [1, 1, 1],
+              [-1, 1, 1],
+              [0, 0, 1],
+            ],
+            [
+              [1, -1, -1],
+              [-1, -1, -1],
+              [-1, 1, -1],
+              [1, 1, -1],
+              [0, 0, -1],
+            ],
+            [
+              [-1, 1, 1],
+              [1, 1, 1],
+              [1, 1, -1],
+              [-1, 1, -1],
+              [0, 1, 0],
+            ],
+            [
+              [-1, -1, -1],
+              [1, -1, -1],
+              [1, -1, 1],
+              [-1, -1, 1],
+              [0, -1, 0],
+            ],
+            [
+              [1, -1, 1],
+              [1, -1, -1],
+              [1, 1, -1],
+              [1, 1, 1],
+              [1, 0, 0],
+            ],
+            [
+              [-1, -1, -1],
+              [-1, -1, 1],
+              [-1, 1, 1],
+              [-1, 1, -1],
+              [-1, 0, 0],
+            ],
+          ];
+          const v = [],
+            ix = [];
+          let k = 0;
+          for (const [p0, p1, p2, p3, n] of f) {
+            for (const p of [p0, p1, p2, p3])
+              v.push(p[0] * 0.5, p[1] * 0.5 + 0.55, p[2] * 0.5, n[0], n[1], n[2]);
+            ix.push(k, k + 1, k + 2, k, k + 2, k + 3);
+            k += 4;
+          }
+          return makeVAO(v, ix);
+        })();
+
+        const ground = makeVAO(
+          [-3, 0, 3, 0, 1, 0, 3, 0, 3, 0, 1, 0, 3, 0, -3, 0, 1, 0, -3, 0, -3, 0, 1, 0],
+          [0, 1, 2, 0, 2, 3],
+        );
+        const quadVAO = gl.createVertexArray();
+
+        const fbo = gl.createFramebuffer(),
+          depthTex = gl.createTexture();
+        const state = { ang: 38, res: 512, bias: 0.006, yaw: 0.55, pitch: 0.45 };
+
+        function setupShadowFBO() {
+          gl.bindTexture(gl.TEXTURE_2D, depthTex);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.DEPTH_COMPONENT24,
+            state.res,
+            state.res,
+            0,
+            gl.DEPTH_COMPONENT,
+            gl.UNSIGNED_INT,
+            null,
+          );
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+          gl.drawBuffers([gl.NONE]);
+          gl.readBuffer(gl.NONE);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+
+        document.getElementById('rng-ang').oninput = (e) => {
+          state.ang = parseFloat(e.target.value);
+          document.getElementById('val-ang').textContent = state.ang + '°';
+        };
+        document.getElementById('sel-res').onchange = (e) => {
+          state.res = parseInt(e.target.value, 10);
+          setupShadowFBO();
+        };
+        document.getElementById('rng-bias').oninput = (e) => {
+          state.bias = parseFloat(e.target.value);
+          document.getElementById('val-bias').textContent = state.bias.toFixed(3);
+        };
+        document.getElementById('btn-reset').onclick = () => {
+          Object.assign(state, { ang: 38, res: 512, bias: 0.006, yaw: 0.55, pitch: 0.45 });
+          document.getElementById('rng-ang').value = 38;
+          document.getElementById('val-ang').textContent = '38°';
+          document.getElementById('sel-res').value = '512';
+          document.getElementById('rng-bias').value = 0.006;
+          document.getElementById('val-bias').textContent = '0.006';
+          setupShadowFBO();
+        };
+
+        let drag = false,
+          lx = 0,
+          ly = 0;
+        canvas.addEventListener('pointerdown', (e) => {
+          drag = true;
+          lx = e.clientX;
+          ly = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          state.yaw += (e.clientX - lx) * 0.01;
+          state.pitch = Math.max(0.15, Math.min(1.2, state.pitch + (e.clientY - ly) * 0.01));
+          lx = e.clientX;
+          ly = e.clientY;
+        });
+        canvas.addEventListener('pointerup', () => (drag = false));
+
+        setupShadowFBO();
+        function render() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const r = canvas.getBoundingClientRect();
+          const cw = Math.max(4, Math.floor(r.width * dpr)),
+            ch = Math.max(2, Math.floor(r.height * dpr));
+          if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw;
+            canvas.height = ch;
+          }
+          const half = Math.floor(cw / 2);
+
+          const rad = (state.ang * Math.PI) / 180;
+          const lightPos = [4.0 * Math.sin(rad), 4.2, 4.0 * Math.cos(rad)];
+          const lightVP = mul(
+            ortho(-2.6, 2.6, -2.6, 2.6, 0.5, 11.0),
+            lookAt(lightPos, [0, 0.3, 0], [0, 1, 0]),
+          );
+
+          // Pass 1: 光源正交视角写入纯深度纹理
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.viewport(0, 0, state.res, state.res);
+          gl.enable(gl.DEPTH_TEST);
+          gl.clear(gl.DEPTH_BUFFER_BIT);
+          gl.useProgram(depthProg);
+          gl.uniformMatrix4fv(gl.getUniformLocation(depthProg, 'uLightMVP'), false, lightVP);
+          gl.bindVertexArray(cube.vao);
+          gl.drawElements(gl.TRIANGLES, cube.count, gl.UNSIGNED_SHORT, 0);
+          gl.bindVertexArray(ground.vao);
+          gl.drawElements(gl.TRIANGLES, ground.count, gl.UNSIGNED_SHORT, 0);
+
+          // Pass 2: 切回屏幕，左视口看深度图，右视口看相机阴影
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.enable(gl.SCISSOR_TEST);
+
+          gl.viewport(0, 0, half, ch);
+          gl.scissor(0, 0, half, ch);
+          gl.disable(gl.DEPTH_TEST);
+          gl.useProgram(visDepthProg);
+          gl.bindVertexArray(quadVAO);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, depthTex);
+          gl.uniform1i(gl.getUniformLocation(visDepthProg, 'uMap'), 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+          gl.viewport(half, 0, cw - half, ch);
+          gl.scissor(half, 0, cw - half, ch);
+          gl.enable(gl.DEPTH_TEST);
+          gl.clearColor(0.95, 0.97, 0.99, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+          const eye = [
+            4.6 * Math.cos(state.pitch) * Math.sin(state.yaw),
+            4.6 * Math.sin(state.pitch),
+            4.6 * Math.cos(state.pitch) * Math.cos(state.yaw),
+          ];
+          const camVP = mul(
+            perspective(Math.PI / 4, (cw - half) / ch, 0.1, 25.0),
+            lookAt(eye, [0, 0.3, 0], [0, 1, 0]),
+          );
+
+          gl.useProgram(litProg);
+          gl.uniformMatrix4fv(gl.getUniformLocation(litProg, 'uCamMVP'), false, camVP);
+          gl.uniformMatrix4fv(gl.getUniformLocation(litProg, 'uLightVP'), false, lightVP);
+          gl.uniform3fv(gl.getUniformLocation(litProg, 'uLightDir'), lightPos);
+          gl.uniform1f(gl.getUniformLocation(litProg, 'uBias'), state.bias);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, depthTex);
+          gl.uniform1i(gl.getUniformLocation(litProg, 'uShadowMap'), 0);
+
+          gl.uniform3f(gl.getUniformLocation(litProg, 'uColor'), 0.85, 0.47, 0.04);
+          gl.bindVertexArray(cube.vao);
+          gl.drawElements(gl.TRIANGLES, cube.count, gl.UNSIGNED_SHORT, 0);
+
+          gl.uniform3f(gl.getUniformLocation(litProg, 'uColor'), 0.72, 0.8, 0.88);
+          gl.bindVertexArray(ground.vao);
+          gl.drawElements(gl.TRIANGLES, ground.count, gl.UNSIGNED_SHORT, 0);
+
+          gl.disable(gl.SCISSOR_TEST);
+          requestAnimationFrame(render);
+        }
+        requestAnimationFrame(render);
+      })();
+    </script>
+  </body>
+</html>

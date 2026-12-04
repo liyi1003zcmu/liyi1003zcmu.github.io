@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D08-03 · 透明对象与深度控制</title>
+    <style>
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy: #153653;
+        --slate: #597083;
+        --cyan: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --green: #10b981;
+        --red: #c74b5a;
+        --amber: #d97706;
+        --border: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg-page);
+        color: var(--navy);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .app-sub {
+        font-size: 13px;
+        color: var(--slate);
+      }
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+        cursor: pointer;
+      }
+      button.on {
+        background: var(--green);
+        color: #fff;
+        border-color: var(--green);
+      }
+      button.warn {
+        background: var(--red);
+        color: #fff;
+        border-color: var(--red);
+      }
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 390px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .left {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .canvas-box {
+        position: relative;
+        flex: 1;
+        min-height: 440px;
+        background: #fff;
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+      .badge {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        padding: 5px 12px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        font-weight: 700;
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid var(--border);
+        pointer-events: none;
+      }
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-left: 5px solid var(--amber);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      aside {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grp {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grp:last-child {
+        border-bottom: none;
+      }
+      .grp-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+      .toggle-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--bg-subtle);
+        padding: 7px 10px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .readout {
+        background: var(--bg-subtle);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.65;
+      }
+      #gl-err {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        z-index: 99;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="gl-err"><h2 style="color: #dc2626">WebGL 2.0 初始化失败</h2></div>
+    <header>
+      <div>
+        <div class="app-title">D08-03 · 透明对象与深度控制（DEPTH_TEST × depthMask × 排序）</div>
+        <div class="app-sub">
+          WebGL2 真实三维渲染 · 观察不透明球体与两层半透明玻璃板的遮挡与混合顺序
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button id="btn-fixed">固定观察视角</button>
+        <button id="btn-reset">恢复正确预设</button>
+      </div>
+    </header>
+    <main>
+      <section class="left">
+        <div class="canvas-box">
+          <canvas id="gl-canvas"></canvas>
+          <div class="badge" id="status-badge">状态正常：先不透明，透明从远到近且测试开/写入关</div>
+        </div>
+        <div class="explain-bar" id="explain-text">
+          正确流程：先 <code>depthMask(true)</code> 绘制不透明蓝球；再保持
+          <code>DEPTH_TEST</code> 开启但设
+          <code>depthMask(false)</code
+          >，按<strong>由远及近</strong>顺序绘制红、绿半透明玻璃板（每帧清除前必须恢复
+          <code>depthMask(true)</code>）。
+        </div>
+      </section>
+      <aside>
+        <div class="grp">
+          <div class="grp-title">1. 透明阶段开关控制</div>
+          <div class="toggle-row">
+            <span>开启混合 (gl.BLEND)</span><button id="b-blend" class="on">开启</button>
+          </div>
+          <div class="toggle-row">
+            <span>深度测试 (gl.DEPTH_TEST)</span><button id="b-dtest" class="on">开启</button>
+          </div>
+          <div class="toggle-row">
+            <span>透明时深度写入 (depthMask)</span><button id="b-dmask">关闭 (推荐)</button>
+          </div>
+          <div class="toggle-row">
+            <span>透明绘制顺序</span><button id="b-order" class="on">从远到近 (正确)</button>
+          </div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">2. 当前帧绘制列表与诊断</div>
+          <div class="readout" id="draw-list"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        const canvas = document.getElementById('gl-canvas');
+        const gl = canvas.getContext('webgl2', { antialias: true });
+        if (!gl) {
+          document.getElementById('gl-err').style.display = 'flex';
+          return;
+        }
+
+        function perspective(fovy, asp, n, f) {
+          const t = 1 / Math.tan(fovy / 2),
+            nf = 1 / (n - f);
+          return new Float32Array([
+            t / asp,
+            0,
+            0,
+            0,
+            0,
+            t,
+            0,
+            0,
+            0,
+            0,
+            (f + n) * nf,
+            -1,
+            0,
+            0,
+            2 * f * n * nf,
+            0,
+          ]);
+        }
+        function lookAt(e, c, u) {
+          let zx = e[0] - c[0],
+            zy = e[1] - c[1],
+            zz = e[2] - c[2],
+            l = Math.hypot(zx, zy, zz) || 1;
+          zx /= l;
+          zy /= l;
+          zz /= l;
+          let xx = u[1] * zz - u[2] * zy,
+            xy = u[2] * zx - u[0] * zz,
+            xz = u[0] * zy - u[1] * zx;
+          l = Math.hypot(xx, xy, xz) || 1;
+          xx /= l;
+          xy /= l;
+          xz /= l;
+          const yx = zy * xz - zz * xy,
+            yy = zz * xx - zx * xz,
+            yz = zx * xy - zy * xx;
+          return new Float32Array([
+            xx,
+            yx,
+            zx,
+            0,
+            xy,
+            yy,
+            zy,
+            0,
+            xz,
+            yz,
+            zz,
+            0,
+            -(xx * e[0] + xy * e[1] + xz * e[2]),
+            -(yx * e[0] + yy * e[1] + yz * e[2]),
+            -(zx * e[0] + zy * e[1] + zz * e[2]),
+            1,
+          ]);
+        }
+        function mul(a, b) {
+          const o = new Float32Array(16);
+          for (let c = 0; c < 4; c++)
+            for (let r = 0; r < 4; r++)
+              o[c * 4 + r] =
+                a[r] * b[c * 4] +
+                a[4 + r] * b[c * 4 + 1] +
+                a[8 + r] * b[c * 4 + 2] +
+                a[12 + r] * b[c * 4 + 3];
+          return o;
+        }
+
+        const prog = (() => {
+          const p = gl.createProgram();
+          const vs = `#version 300 es
+        layout(location=0) in vec3 aPos;
+        layout(location=1) in vec3 aNorm;
+        uniform mat4 uMVP;
+        out vec3 vN;
+        void main() { gl_Position = uMVP * vec4(aPos,1.0); vN = aNorm; }`;
+          const fs = `#version 300 es
+        precision highp float;
+        in vec3 vN;
+        uniform vec4 uColor;
+        out vec4 fragColor;
+        void main() {
+          float d = max(dot(normalize(vN), normalize(vec3(0.5,0.8,0.6))), 0.0);
+          fragColor = vec4(uColor.rgb * (0.42 + 0.65 * d), uColor.a);
+        }`;
+          for (const [t, s] of [
+            [gl.VERTEX_SHADER, vs],
+            [gl.FRAGMENT_SHADER, fs],
+          ]) {
+            const sh = gl.createShader(t);
+            gl.shaderSource(sh, s);
+            gl.compileShader(sh);
+            gl.attachShader(p, sh);
+          }
+          gl.linkProgram(p);
+          return p;
+        })();
+
+        function makeVAO(v, ix) {
+          const vao = gl.createVertexArray();
+          gl.bindVertexArray(vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+          gl.enableVertexAttribArray(1);
+          gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+          return { vao, count: ix.length };
+        }
+
+        const sphere = (() => {
+          const v = [],
+            ix = [];
+          for (let i = 0; i <= 24; i++) {
+            const th = (i * Math.PI) / 24,
+              st = Math.sin(th),
+              ct = Math.cos(th);
+            for (let j = 0; j <= 32; j++) {
+              const ph = (j * Math.PI * 2) / 32,
+                sp = Math.sin(ph),
+                cp = Math.cos(ph);
+              v.push(st * cp * 0.58, ct * 0.58, st * sp * 0.58, st * cp, ct, st * sp);
+            }
+          }
+          for (let i = 0; i < 24; i++)
+            for (let j = 0; j < 32; j++) {
+              const a = i * 33 + j,
+                b = a + 33;
+              ix.push(a, b, a + 1, b, b + 1, a + 1);
+            }
+          return makeVAO(v, ix);
+        })();
+
+        const quad = makeVAO(
+          [
+            -0.95, -0.75, 0, 0, 0, 1, 0.95, -0.75, 0, 0, 0, 1, 0.95, 0.75, 0, 0, 0, 1, -0.95, 0.75,
+            0, 0, 0, 1,
+          ],
+          [0, 1, 2, 0, 2, 3],
+        );
+
+        const state = {
+          blend: true,
+          depthTest: true,
+          depthWriteTrans: false,
+          farToNear: true,
+          yaw: 0.45,
+          pitch: 0.25,
+        };
+        const bBlend = document.getElementById('b-blend');
+        const bDTest = document.getElementById('b-dtest');
+        const bDMask = document.getElementById('b-dmask');
+        const bOrder = document.getElementById('b-order');
+        const badge = document.getElementById('status-badge');
+        const drawList = document.getElementById('draw-list');
+
+        function syncUI() {
+          bBlend.textContent = state.blend ? '开启' : '关闭';
+          bBlend.className = state.blend ? 'on' : 'warn';
+          bDTest.textContent = state.depthTest ? '开启' : '关闭';
+          bDTest.className = state.depthTest ? 'on' : 'warn';
+          bDMask.textContent = state.depthWriteTrans ? '开启 (易遮挡错误)' : '关闭 (推荐)';
+          bDMask.className = state.depthWriteTrans ? 'warn' : 'on';
+          bOrder.textContent = state.farToNear ? '从远到近 (正确)' : '从近到远 (反序)';
+          bOrder.className = state.farToNear ? 'on' : 'warn';
+
+          const ok = state.blend && state.depthTest && !state.depthWriteTrans && state.farToNear;
+          badge.textContent = ok
+            ? '状态正确：先不透明，透明从远到近且测试开/写入关'
+            : '观察异常：当前设置会导致混合遮挡错误';
+          badge.style.color = ok ? 'var(--green)' : 'var(--red)';
+        }
+
+        bBlend.onclick = () => {
+          state.blend = !state.blend;
+          syncUI();
+        };
+        bDTest.onclick = () => {
+          state.depthTest = !state.depthTest;
+          syncUI();
+        };
+        bDMask.onclick = () => {
+          state.depthWriteTrans = !state.depthWriteTrans;
+          syncUI();
+        };
+        bOrder.onclick = () => {
+          state.farToNear = !state.farToNear;
+          syncUI();
+        };
+        document.getElementById('btn-fixed').onclick = () => {
+          state.yaw = 0.45;
+          state.pitch = 0.25;
+        };
+        document.getElementById('btn-reset').onclick = () => {
+          Object.assign(state, {
+            blend: true,
+            depthTest: true,
+            depthWriteTrans: false,
+            farToNear: true,
+            yaw: 0.45,
+            pitch: 0.25,
+          });
+          syncUI();
+        };
+
+        let drag = false,
+          lx = 0,
+          ly = 0;
+        canvas.addEventListener('pointerdown', (e) => {
+          drag = true;
+          lx = e.clientX;
+          ly = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          state.yaw += (e.clientX - lx) * 0.01;
+          state.pitch = Math.max(-1.1, Math.min(1.1, state.pitch + (e.clientY - ly) * 0.01));
+          lx = e.clientX;
+          ly = e.clientY;
+        });
+        canvas.addEventListener('pointerup', () => (drag = false));
+
+        function render() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const r = canvas.getBoundingClientRect();
+          const w = Math.max(2, Math.floor(r.width * dpr)),
+            h = Math.max(2, Math.floor(r.height * dpr));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+
+          gl.viewport(0, 0, w, h);
+          // 帧开始前恢复 depthMask(true) 再清除深度缓存！
+          gl.depthMask(true);
+          gl.enable(gl.DEPTH_TEST);
+          gl.disable(gl.BLEND);
+          gl.clearColor(0.95, 0.97, 0.99, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+          const eye = [
+            3.6 * Math.cos(state.pitch) * Math.sin(state.yaw),
+            3.6 * Math.sin(state.pitch),
+            3.6 * Math.cos(state.pitch) * Math.cos(state.yaw),
+          ];
+          const vp = mul(
+            perspective(Math.PI / 4, w / h, 0.1, 20.0),
+            lookAt(eye, [0, 0, 0], [0, 1, 0]),
+          );
+
+          gl.useProgram(prog);
+          const uMVP = gl.getUniformLocation(prog, 'uMVP');
+          const uCol = gl.getUniformLocation(prog, 'uColor');
+
+          // 1. 先绘不透明蓝色球体
+          gl.uniformMatrix4fv(uMVP, false, vp);
+          gl.uniform4f(uCol, 0.14, 0.42, 0.78, 1.0);
+          gl.bindVertexArray(sphere.vao);
+          gl.drawElements(gl.TRIANGLES, sphere.count, gl.UNSIGNED_SHORT, 0);
+
+          // 2. 再绘两个半透明玻璃板（红色 z=-0.85, 绿色 z=+0.85）
+          const planes = [
+            { name: '红色玻璃板 (z=-0.85)', z: -0.85, col: [0.85, 0.22, 0.28, 0.55] },
+            { name: '绿色玻璃板 (z=+0.85)', z: 0.85, col: [0.12, 0.65, 0.42, 0.55] },
+          ];
+          // 按到相机距离排序
+          planes.forEach((p) => {
+            p.dist = Math.hypot(eye[0], eye[1], eye[2] - p.z);
+          });
+          planes.sort((a, b) => (state.farToNear ? b.dist - a.dist : a.dist - b.dist));
+
+          if (state.blend) {
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          }
+          if (!state.depthTest) gl.disable(gl.DEPTH_TEST);
+          gl.depthMask(state.depthWriteTrans);
+
+          gl.bindVertexArray(quad.vao);
+          for (const p of planes) {
+            const m = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, p.z, 1]);
+            gl.uniformMatrix4fv(uMVP, false, mul(vp, m));
+            gl.uniform4f(uCol, p.col[0], p.col[1], p.col[2], p.col[3]);
+            gl.drawElements(gl.TRIANGLES, quad.count, gl.UNSIGNED_SHORT, 0);
+          }
+
+          drawList.innerHTML =
+            `1. <strong>不透明蓝球</strong> (depthMask=true)<br>` +
+            `2. ${planes[0].name} (d=${planes[0].dist.toFixed(2)})<br>` +
+            `3. ${planes[1].name} (d=${planes[1].dist.toFixed(2)})`;
+
+          requestAnimationFrame(render);
+        }
+        syncUI();
+        requestAnimationFrame(render);
+      })();
+    </script>
+  </body>
+</html>

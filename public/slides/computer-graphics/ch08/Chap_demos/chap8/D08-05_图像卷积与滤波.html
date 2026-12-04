@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D08-05 · 图像卷积与滤波</title>
+    <style>
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy: #153653;
+        --slate: #597083;
+        --cyan: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --amber: #d97706;
+        --border: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg-page);
+        color: var(--navy);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .app-sub {
+        font-size: 13px;
+        color: var(--slate);
+      }
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 7px 13px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+        cursor: pointer;
+      }
+      button.active {
+        background: var(--cyan);
+        color: #fff;
+        border-color: var(--cyan);
+      }
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 410px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .left {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .cmp-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        flex: 1;
+      }
+      .card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .tag {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--cyan-dark);
+        background: var(--cyan-light);
+        padding: 2px 8px;
+        border-radius: 5px;
+      }
+      canvas {
+        width: 100%;
+        height: 340px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        display: block;
+        cursor: pointer;
+        image-rendering: pixelated;
+      }
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-left: 5px solid var(--amber);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      aside {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grp {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grp:last-child {
+        border-bottom: none;
+      }
+      .grp-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+      .mat-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .mat-cell {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 6px;
+        text-align: center;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+      .readout {
+        background: var(--bg-subtle);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.65;
+      }
+      #gl-err {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        z-index: 99;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="gl-err"><h2 style="color: #dc2626">WebGL 2.0 初始化失败</h2></div>
+    <header>
+      <div>
+        <div class="app-title">D08-05 · 图像卷积与滤波（texelFetch 3×3 邻域计算）</div>
+        <div class="app-sub">
+          WebGL2 原生片元着色器卷积 · 点击输出图像任意像素，查看原始 3×3 邻域与卷积核加权计算
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button class="k-btn active" data-k="mean">均值模糊 (1/9)</button>
+        <button class="k-btn" data-k="gauss">加权平滑 (1/16)</button>
+        <button class="k-btn" data-k="sharp">锐化增强</button>
+        <button class="k-btn" data-k="lap">拉普拉斯边缘 |∇²|</button>
+      </div>
+    </header>
+    <main>
+      <section class="left">
+        <div class="cmp-grid">
+          <div class="card">
+            <div class="card-head">
+              <span>1. 原始输入图像 (16×16 灰度切片)</span><span class="tag">只读 · NEAREST</span>
+            </div>
+            <canvas id="c-orig" width="360" height="360"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span>2. WebGL2 卷积输出 (点击探测像素)</span
+              ><span class="tag">textureSize / texelFetch</span>
+            </div>
+            <canvas id="gl-canvas" width="360" height="360"></canvas>
+          </div>
+        </div>
+        <div class="explain-bar">
+          <strong style="color: var(--amber)">关键机制：</strong
+          >输入纹理保持只读不被覆盖，片元着色器通过
+          <code>texelFetch(uTex, clamp(p + offset, 0, size-1), 0)</code> 精确读取 3×3
+          整数纹素邻域并乘核累加；边界采用 <code>CLAMP_TO_EDGE</code>。
+        </div>
+      </section>
+      <aside>
+        <div class="grp">
+          <div class="grp-title">1. 当前 3×3 卷积核权重</div>
+          <div class="mat-grid" id="kernel-grid"></div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">2. 选定像素 3×3 原始输入值 (0–255)</div>
+          <div class="mat-grid" id="neigh-grid"></div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">3. 卷积加权求和结果</div>
+          <div class="readout" id="calc-readout"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        const S = 16;
+        const src = new Uint8Array(S * S);
+        // 合成含明暗阶跃、斜边与亮点的 16x16 灰度测试图
+        for (let y = 0; y < S; y++)
+          for (let x = 0; x < S; x++) {
+            let v = 36;
+            if (x >= 4 && x <= 11 && y >= 4 && y <= 11) v = 195;
+            if (x >= 6 && x <= 9 && y >= 6 && y <= 9) v = 245;
+            if (x + y >= 22) v = 130;
+            if (x === 2 && y === 13) v = 250; // 孤立亮点（测拉普拉斯与平滑）
+            src[y * S + x] = v;
+          }
+
+        const KERNELS = {
+          mean: { name: '均值模糊', w: [1, 1, 1, 1, 1, 1, 1, 1, 1], div: 9, abs: false },
+          gauss: { name: '加权平滑', w: [1, 2, 1, 2, 4, 2, 1, 2, 1], div: 16, abs: false },
+          sharp: { name: '锐化增强', w: [0, -1, 0, -1, 5, -1, 0, -1, 0], div: 1, abs: false },
+          lap: { name: '拉普拉斯绝对值', w: [0, 1, 0, 1, -4, 1, 0, 1, 0], div: 1, abs: true },
+        };
+
+        const state = { k: 'mean', sel: { x: 4, y: 6 } };
+
+        const glCanvas = document.getElementById('gl-canvas');
+        const gl = glCanvas.getContext('webgl2', { antialias: false });
+        if (!gl) {
+          document.getElementById('gl-err').style.display = 'flex';
+          return;
+        }
+
+        const prog = (() => {
+          const p = gl.createProgram();
+          const vs = `#version 300 es
+        const vec2 pos[3] = vec2[](vec2(-1,-1), vec2(3,-1), vec2(-1,3));
+        out vec2 vUV;
+        void main() { vUV = pos[gl_VertexID]*0.5+0.5; gl_Position = vec4(pos[gl_VertexID],0,1); }`;
+          const fs = `#version 300 es
+        precision highp float;
+        in vec2 vUV;
+        uniform sampler2D uTex;
+        uniform float uK[9];
+        uniform float uDiv;
+        uniform int uAbs;
+        out vec4 fragColor;
+        void main() {
+          ivec2 sz = textureSize(uTex, 0);
+          ivec2 c = ivec2(floor(vUV * vec2(sz)));
+          float sum = 0.0;
+          int idx = 0;
+          for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+              ivec2 p = clamp(c + ivec2(dx, dy), ivec2(0), sz - 1);
+              sum += texelFetch(uTex, p, 0).r * uK[idx++];
+            }
+          }
+          float v = sum / uDiv;
+          if (uAbs == 1) v = abs(v);
+          fragColor = vec4(vec3(clamp(v, 0.0, 1.0)), 1.0);
+        }`;
+          for (const [t, s] of [
+            [gl.VERTEX_SHADER, vs],
+            [gl.FRAGMENT_SHADER, fs],
+          ]) {
+            const sh = gl.createShader(t);
+            gl.shaderSource(sh, s);
+            gl.compileShader(sh);
+            gl.attachShader(p, sh);
+          }
+          gl.linkProgram(p);
+          return p;
+        })();
+
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, S, S, 0, gl.RED, gl.UNSIGNED_BYTE, src);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const vao = gl.createVertexArray();
+
+        function drawOrig() {
+          const c = document.getElementById('c-orig'),
+            ctx = c.getContext('2d');
+          const cw = c.width / S;
+          for (let y = 0; y < S; y++)
+            for (let x = 0; x < S; x++) {
+              const v = src[(S - 1 - y) * S + x];
+              ctx.fillStyle = `rgb(${v},${v},${v})`;
+              ctx.fillRect(x * cw, y * cw, cw, cw);
+              ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+              ctx.strokeRect(x * cw, y * cw, cw, cw);
+            }
+          // 高亮 3x3 邻域框
+          const sy = S - 1 - state.sel.y;
+          ctx.strokeStyle = '#D97706';
+          ctx.lineWidth = 3;
+          ctx.strokeRect((state.sel.x - 1) * cw, (sy - 1) * cw, cw * 3, cw * 3);
+        }
+
+        function renderGL() {
+          const k = KERNELS[state.k];
+          gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+          gl.useProgram(prog);
+          gl.bindVertexArray(vao);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.uniform1i(gl.getUniformLocation(prog, 'uTex'), 0);
+          gl.uniform1fv(gl.getUniformLocation(prog, 'uK'), new Float32Array(k.w));
+          gl.uniform1f(gl.getUniformLocation(prog, 'uDiv'), k.div);
+          gl.uniform1i(gl.getUniformLocation(prog, 'uAbs'), k.abs ? 1 : 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+
+        function updateReadout() {
+          const k = KERNELS[state.k];
+          document.getElementById('kernel-grid').innerHTML = k.w
+            .map((v) => `<div class="mat-cell">${v}${k.div > 1 ? '/' + k.div : ''}</div>`)
+            .join('');
+          const vals = [];
+          let sum = 0,
+            idx = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const px = Math.min(S - 1, Math.max(0, state.sel.x + dx));
+              const py = Math.min(S - 1, Math.max(0, state.sel.y + dy));
+              const v = src[py * S + px];
+              vals.push(v);
+              sum += v * k.w[idx++];
+            }
+          }
+          document.getElementById('neigh-grid').innerHTML = vals
+            .map(
+              (v, i) =>
+                `<div class="mat-cell" style="${i === 4 ? 'border-color:#D97706;background:#FFFBEB;' : ''}">${v}</div>`,
+            )
+            .join('');
+          let res = sum / k.div;
+          if (k.abs) res = Math.abs(res);
+          const disp = Math.round(Math.min(255, Math.max(0, res)));
+          document.getElementById('calc-readout').innerHTML =
+            `选定像素: (x=${state.sel.x}, y=${state.sel.y})<br>` +
+            `加权和 Σ(K·A) = <strong>${sum.toFixed(0)}</strong>${k.div > 1 ? ' / ' + k.div : ''}<br>` +
+            `原始结果 = ${res.toFixed(2)}<br>` +
+            `截取后显示值 (0-255) = <strong>${disp}</strong>`;
+        }
+
+        function pickPixel(canvasEl, e) {
+          const r = canvasEl.getBoundingClientRect();
+          const x = Math.min(S - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * S)));
+          const y = Math.min(
+            S - 1,
+            Math.max(0, S - 1 - Math.floor(((e.clientY - r.top) / r.height) * S)),
+          );
+          state.sel = { x, y };
+          drawOrig();
+          updateReadout();
+        }
+
+        glCanvas.addEventListener('pointerdown', (e) => pickPixel(glCanvas, e));
+        document
+          .getElementById('c-orig')
+          .addEventListener('pointerdown', (e) => pickPixel(document.getElementById('c-orig'), e));
+        document.querySelectorAll('.k-btn').forEach(
+          (b) =>
+            (b.onclick = () => {
+              state.k = b.dataset.k;
+              document
+                .querySelectorAll('.k-btn')
+                .forEach((x) => x.classList.toggle('active', x === b));
+              renderGL();
+              updateReadout();
+            }),
+        );
+
+        drawOrig();
+        renderGL();
+        updateReadout();
+      })();
+    </script>
+  </body>
+</html>

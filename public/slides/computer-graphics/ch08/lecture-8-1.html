@@ -1,0 +1,3462 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+    <title>Lecture 8-1 · 帧缓存基础与像素处理</title>
+    <link rel="stylesheet" href="/vendor/reveal/highlight/monokai.css" />
+    <link href="/vendor/reveal/reset.css" rel="stylesheet" />
+    <link href="/vendor/reveal/reveal.css" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f7f9fc;
+        --panel: #ffffff;
+        --panel2: #f2f6fb;
+        --text: #203044;
+        --muted: #5f7186;
+        --cyan: #157db8;
+        --blue: #2f64c8;
+        --amber: #9a5d00;
+        --green: #1e8a64;
+        --red: #c74b5a;
+        --line: rgba(30, 56, 96, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        background: var(--bg);
+      }
+
+      .reveal {
+        font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        color: var(--text);
+      }
+
+      .reveal .slides {
+        text-align: left;
+      }
+
+      .reveal h1,
+      .reveal h2,
+      .reveal h3 {
+        text-transform: none;
+        letter-spacing: -0.025em;
+        color: var(--text);
+        font-weight: 750;
+      }
+
+      .reveal h1 {
+        font-size: 2.2em;
+        line-height: 1.08;
+        margin: 0.12em 0 0.25em;
+      }
+
+      .reveal h2 {
+        font-size: 1.55em;
+        line-height: 1.15;
+        margin: 0.1em 0 0.4em;
+      }
+
+      .reveal h3 {
+        font-size: 1.08em;
+        color: var(--cyan);
+        margin: 0.2em 0 0.45em;
+      }
+
+      .reveal p,
+      .reveal li {
+        font-size: 0.78em;
+        line-height: 1.55;
+      }
+
+      .reveal ul {
+        margin: 0.25em 0 0.25em 1.05em;
+      }
+
+      .reveal li {
+        margin: 0.22em 0;
+      }
+
+      .reveal strong {
+        color: #14345e;
+      }
+
+      .reveal a {
+        color: var(--blue);
+        text-decoration: none;
+      }
+
+      .reveal pre {
+        width: 100%;
+        font-size: 0.78em;
+        border-radius: 16px;
+        box-shadow: none;
+        border: 1px solid var(--line);
+      }
+
+      .reveal code {
+        max-height: 520px;
+      }
+
+      .reveal section img {
+        border: 0;
+        box-shadow: none;
+        max-height: 560px;
+        object-fit: contain;
+      }
+
+      .reveal table {
+        font-size: 0.62em;
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+      }
+
+      .reveal th {
+        background: #dfeaf5;
+        color: var(--text);
+        padding: 0.55em 0.7em;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .reveal td {
+        padding: 0.55em 0.7em;
+        border-bottom: 1px solid var(--line);
+        color: var(--text);
+      }
+
+      .slide-no {
+        position: absolute;
+        right: 0;
+        top: -5px;
+        font-size: 0.28em;
+        color: #8a97aa;
+        letter-spacing: 0.12em;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45em;
+        font-size: 0.38em;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--cyan);
+        margin-bottom: 0.75em;
+      }
+
+      .eyebrow::before {
+        content: '';
+        width: 28px;
+        height: 3px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--cyan), var(--blue));
+      }
+
+      .lead {
+        font-size: 0.92em !important;
+        line-height: 1.45 !important;
+        color: var(--text);
+        max-width: 1350px;
+      }
+
+      .muted {
+        color: var(--muted) !important;
+      }
+
+      .reveal .accent {
+        color: var(--cyan);
+      }
+
+      .reveal .amber,
+      .reveal .warn {
+        color: var(--amber);
+      }
+
+      .reveal .green,
+      .reveal .check {
+        color: var(--green);
+      }
+
+      .reveal .red {
+        color: var(--red);
+      }
+
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px;
+        align-items: stretch;
+      }
+
+      .grid4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .card {
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 26px 28px;
+        box-shadow: 0 12px 28px rgba(31, 56, 88, 0.08);
+      }
+
+      .card h3 {
+        margin-top: 0;
+      }
+
+      .kpi {
+        font-size: 1.5em;
+        font-weight: 800;
+        color: #14345e;
+        line-height: 1;
+      }
+
+      .kicker {
+        font-size: 0.42em;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.13em;
+        font-weight: 700;
+      }
+
+      .pill {
+        display: inline-block;
+        padding: 0.28em 0.65em;
+        border-radius: 999px;
+        background: rgba(21, 125, 184, 0.08);
+        border: 1px solid rgba(21, 125, 184, 0.2);
+        font-size: 0.42em;
+        color: var(--cyan);
+        font-weight: 700;
+      }
+
+      .activity {
+        margin-top: 28px;
+        background: linear-gradient(135deg, rgba(21, 125, 184, 0.08), rgba(47, 100, 200, 0.04));
+        border: 1px solid rgba(21, 125, 184, 0.22);
+        border-left: 7px solid var(--cyan);
+        border-radius: 18px;
+        padding: 20px 24px;
+      }
+
+      .activity.ai {
+        background: linear-gradient(135deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.03));
+        border-color: rgba(30, 138, 100, 0.22);
+        border-left-color: var(--green);
+      }
+
+      .activity .tag {
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--cyan);
+      }
+
+      .activity.ai .tag {
+        color: var(--green);
+      }
+
+      .activity p {
+        margin: 0.25em 0 0;
+        font-size: 0.58em;
+      }
+
+      .timer {
+        float: right;
+        font-size: 0.88em;
+        color: var(--amber);
+        font-weight: 800;
+      }
+
+      .flow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 22px 0;
+      }
+
+      .vertical-flow {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        margin: 18px 0 10px;
+      }
+
+      .vertical-flow .node {
+        width: 100%;
+        max-width: 320px;
+        min-width: unset;
+        padding: 12px 18px;
+        text-align: center;
+      }
+
+      .vertical-flow .arrow {
+        font-size: 1.1em;
+        line-height: 1;
+        color: var(--cyan);
+        font-weight: 800;
+      }
+
+      .node {
+        min-width: 180px;
+        padding: 18px 20px;
+        border-radius: 18px;
+        background: #ffffff;
+        border: 1px solid rgba(30, 56, 96, 0.14);
+        text-align: center;
+        font-size: 0.58em;
+        font-weight: 700;
+        color: var(--text);
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.06);
+      }
+
+      .node.primary {
+        background: linear-gradient(180deg, #edf7fc, #e8f0ff);
+        border-color: rgba(21, 125, 184, 0.28);
+      }
+
+      .node.ai {
+        background: linear-gradient(180deg, #eefaf5, #eef8fb);
+        border-color: rgba(30, 138, 100, 0.24);
+      }
+
+      .arrow {
+        font-size: 0.85em;
+        color: var(--cyan);
+        font-weight: 800;
+      }
+
+      /* sec-5-1 各卡片与内部元素精密对齐 */
+      .course-map.ch2-core-map {
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+        gap: 14px;
+        width: 100%;
+        margin: 36px auto 20px;
+      }
+
+      .course-map.ch2-core-map .course-block {
+        flex: 1 1 0;
+        min-height: 230px;
+        padding: 24px 20px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        text-align: left;
+      }
+
+      .course-map.ch2-core-map .course-block span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: auto;
+        min-width: 48px;
+        align-self: flex-start;
+        padding: 4px 14px;
+        height: 34px;
+        border-radius: 10px;
+        background: #eaf5ff;
+        color: var(--cyan);
+        font-size: 0.44em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        margin-bottom: 16px;
+        white-space: nowrap;
+        box-sizing: border-box;
+      }
+
+      .course-map.ch2-core-map .course-block strong {
+        display: block;
+        font-size: 0.78em;
+        line-height: 1.28;
+        color: #14345e;
+        margin-bottom: 10px;
+        min-height: 2.6em;
+      }
+
+      .course-map.ch2-core-map .course-block small {
+        display: block;
+        font-size: 0.48em;
+        line-height: 1.45;
+        color: var(--muted);
+        margin-top: auto;
+      }
+
+      .course-map.ch2-core-map .course-arrow {
+        flex: 0 0 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--cyan);
+        font-size: 1.2em;
+        font-weight: 900;
+      }
+
+      .media-shell {
+        height: 470px;
+        border-radius: 22px;
+        overflow: hidden;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+      }
+
+      .media-shell img,
+      .media-shell video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #ffffff;
+      }
+
+      .media-shell.cover img,
+      .media-shell.cover video {
+        object-fit: cover;
+      }
+
+      .dual-image-shell {
+        padding: 16px;
+      }
+
+      .dual-image-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        width: 100%;
+        height: 100%;
+        align-items: center;
+      }
+
+      .dual-image-grid img {
+        width: 100%;
+        height: 100%;
+        max-height: 430px;
+        object-fit: contain;
+        border-radius: 12px;
+        background: #ffffff;
+      }
+
+      .media-placeholder {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 42px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        color: var(--muted);
+      }
+
+      .media-placeholder .icon {
+        font-size: 2em;
+        margin-bottom: 0.2em;
+      }
+
+      .media-placeholder strong {
+        font-size: 0.58em;
+        color: #14345e;
+      }
+
+      .media-placeholder small {
+        display: block;
+        max-width: 800px;
+        margin-top: 0.8em;
+        font-size: 0.33em;
+        line-height: 1.5;
+        color: #7a8899;
+      }
+
+      .quote {
+        font-size: 1.05em !important;
+        line-height: 1.48 !important;
+        padding: 24px 30px;
+        border-left: 6px solid var(--cyan);
+        background: rgba(21, 125, 184, 0.06);
+        border-radius: 0 16px 16px 0;
+      }
+
+      .title-slide {
+        height: 760px;
+        display: flex !important;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .title-slide::after {
+        content: '';
+        position: absolute;
+        inset: -80px -160px;
+        background:
+          radial-gradient(circle at 80% 30%, rgba(21, 125, 184, 0.08), transparent 33%),
+          radial-gradient(circle at 15% 80%, rgba(47, 100, 200, 0.06), transparent 28%);
+        z-index: -1;
+      }
+
+      .title-mark {
+        font-size: 0.38em;
+        color: var(--muted);
+        margin-top: 1.2em;
+      }
+
+      .question {
+        font-size: 1.32em !important;
+        line-height: 1.32 !important;
+        font-weight: 780;
+        max-width: 1250px;
+      }
+
+      .big {
+        font-size: 1.22em !important;
+      }
+
+      .micro {
+        font-size: 0.38em !important;
+        color: var(--muted);
+      }
+
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .vs {
+        text-align: center;
+        font-size: 1.1em;
+        font-weight: 900;
+        color: var(--amber);
+      }
+
+      .check {
+        color: var(--green);
+      }
+
+      .warn {
+        color: var(--amber);
+      }
+
+      .footer-src {
+        position: absolute;
+        bottom: -22px;
+        left: 0;
+        font-size: 0.22em !important;
+        color: #8d98a8 !important;
+        max-width: 1450px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .timeline {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 12px 20px;
+        align-items: center;
+      }
+
+      .time {
+        font-size: 0.52em;
+        font-weight: 800;
+        color: var(--amber);
+        text-align: right;
+      }
+
+      .event {
+        padding: 15px 20px;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        font-size: 0.55em;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+      }
+
+      .dotline {
+        position: absolute;
+        left: 151px;
+        top: 172px;
+        bottom: 95px;
+        border-left: 2px dashed rgba(154, 93, 0, 0.18);
+        z-index: -1;
+      }
+
+      .badge-new {
+        display: inline-block;
+        background: rgba(30, 138, 100, 0.08);
+        border: 1px solid rgba(30, 138, 100, 0.22);
+        color: var(--green);
+        font-size: 0.3em;
+        font-weight: 800;
+        padding: 0.35em 0.55em;
+        border-radius: 7px;
+        vertical-align: middle;
+        letter-spacing: 0.06em;
+      }
+
+      /* 医工交叉融合内容专用样式：保留内容标识，与新版课堂字体样式协同 */
+      .med-tag {
+        display: inline-block;
+        padding: 0.32em 0.72em;
+        border-radius: 999px;
+        background: rgba(30, 138, 100, 0.08);
+        border: 1px solid rgba(30, 138, 100, 0.24);
+        color: var(--green);
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        margin-bottom: 0.7em;
+      }
+
+      .med-strip {
+        margin-top: 22px;
+        padding: 16px 20px;
+        border-radius: 16px;
+        background: linear-gradient(90deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.04));
+        border: 1px solid rgba(30, 138, 100, 0.2);
+        font-size: 0.56em;
+        line-height: 1.5;
+      }
+
+      .med-strip strong {
+        color: var(--green);
+      }
+
+      /* Chapter 3 compatibility styles: keep the Chapter 2 visual language while supporting generated layouts */
+      .reveal .slides section {
+        padding: 0 6px;
+      }
+
+      #titlepage {
+        height: 760px;
+        display: flex !important;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      #titlepage::after {
+        content: '';
+        position: absolute;
+        inset: -80px -160px;
+        background:
+          radial-gradient(circle at 80% 30%, rgba(21, 125, 184, 0.08), transparent 33%),
+          radial-gradient(circle at 15% 80%, rgba(47, 100, 200, 0.06), transparent 28%);
+        z-index: -1;
+      }
+
+      .subtitle {
+        font-size: 0.92em !important;
+        line-height: 1.45 !important;
+        color: var(--text);
+        max-width: 1350px;
+      }
+
+      .state-diagram,
+      .pipeline,
+      .stack {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 22px 0;
+      }
+
+      .state-diagram {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        gap: 14px;
+        align-items: stretch;
+      }
+
+      .state-diagram .node {
+        min-height: 105px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+
+      .two-col,
+      .wide-left,
+      .wide-right {
+        display: grid;
+        gap: 26px;
+        align-items: stretch;
+      }
+
+      .two-col {
+        grid-template-columns: 1.05fr 0.95fr;
+      }
+
+      .wide-left {
+        grid-template-columns: 1.18fr 0.82fr;
+      }
+
+      .wide-right {
+        grid-template-columns: 0.82fr 1.18fr;
+      }
+
+      .small {
+        font-size: 0.48em !important;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+
+      .mathbox {
+        margin: 14px 0;
+        padding: 18px 22px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.78em;
+        font-weight: 800;
+        color: #14345e;
+        text-align: center;
+      }
+
+      .exit-ticket {
+        margin-top: 28px;
+        background: linear-gradient(135deg, rgba(154, 93, 0, 0.08), rgba(21, 125, 184, 0.03));
+        border: 1px solid rgba(154, 93, 0, 0.22);
+        border-left: 7px solid var(--amber);
+        border-radius: 18px;
+        padding: 20px 24px;
+      }
+
+      .exit-ticket h3,
+      .activity h3,
+      .card h3 {
+        margin-top: 0;
+      }
+
+      .activity ol,
+      .activity ul,
+      .card ol,
+      .card ul {
+        margin-top: 0.35em;
+      }
+
+      .activity h3::before {
+        content: 'ACTIVITY';
+        display: block;
+        font-size: 0.34em;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--cyan);
+        margin-bottom: 0.35em;
+      }
+
+      .demo-link,
+      .demo-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 56px;
+        padding: 0 34px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, var(--cyan), var(--blue));
+        color: #fff !important;
+        font-size: 0.64em;
+        font-weight: 800;
+        text-decoration: none;
+        box-shadow: 0 10px 24px rgba(21, 125, 184, 0.18);
+      }
+
+      .demo-link:hover,
+      .demo-btn:hover {
+        filter: brightness(0.96);
+      }
+
+      .media-placeholder {
+        width: 100%;
+        min-height: 260px;
+        border-radius: 22px;
+        border: 1px dashed rgba(21, 125, 184, 0.35);
+        padding: 36px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        color: var(--muted);
+      }
+
+      .media-placeholder b,
+      .media-placeholder strong {
+        color: #14345e;
+      }
+
+      .media-placeholder span,
+      .media-placeholder small {
+        font-size: 0.44em;
+        line-height: 1.55;
+        color: #7a8899;
+      }
+
+      .prompt-note {
+        display: block;
+        margin-top: 0.8em;
+        padding: 14px 16px;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: #fff;
+        font-size: 0.36em;
+        line-height: 1.55;
+        color: #5f7186;
+      }
+
+      .reveal pre code {
+        padding: 16px 18px;
+        border-radius: 16px;
+        line-height: 1.22;
+      }
+
+      .reveal .node code,
+      .reveal p code,
+      .reveal li code {
+        color: #14345e;
+        background: rgba(21, 125, 184, 0.08);
+        padding: 0.06em 0.25em;
+        border-radius: 6px;
+        font-size: 0.88em;
+      }
+
+      .kicker {
+        margin-bottom: 0.45em;
+      }
+
+      .quiz-card {
+        background: linear-gradient(180deg, #ffffff, #f7fafe);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 18px 20px;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.56em;
+        line-height: 1.45;
+      }
+
+      .quiz-card strong {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        margin-right: 10px;
+        border-radius: 10px;
+        background: rgba(21, 125, 184, 0.08);
+        color: var(--cyan);
+        font-size: 0.78em;
+      }
+
+      .quiz-answer {
+        margin-top: 18px;
+        padding: 16px 20px;
+        border-radius: 16px;
+        border-left: 6px solid var(--green);
+        background: rgba(30, 138, 100, 0.08);
+        font-size: 0.58em;
+        line-height: 1.55;
+      }
+
+      @media (max-width: 900px) {
+        .two-col,
+        .wide-left,
+        .wide-right,
+        .compare,
+        .state-diagram {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Chapter 4 refactor: resource placeholders and geometry-specific layouts */
+      .reveal h4 {
+        font-size: 0.82em;
+        line-height: 1.24;
+        color: var(--blue);
+        margin: 0.15em 0 0.45em;
+        font-weight: 780;
+      }
+
+      .lead {
+        max-width: 1350px !important;
+      }
+
+      .sublead {
+        font-size: 0.72em !important;
+        line-height: 1.45 !important;
+        color: var(--muted);
+        max-width: 1350px;
+      }
+
+      .title-flow {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-top: 30px;
+      }
+
+      .title-flow .chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5em 0.78em;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.06);
+        color: #14345e;
+        font-size: 0.5em;
+        font-weight: 800;
+      }
+
+      .media-shell.tight {
+        height: 360px;
+      }
+
+      .media-shell.tall {
+        height: 520px;
+      }
+
+      .media-shell .media-placeholder {
+        width: 100%;
+        height: 100%;
+        min-height: unset;
+        border-radius: 22px;
+        border: 1px dashed rgba(21, 125, 184, 0.35);
+        padding: 38px;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(21, 125, 184, 0.08), transparent 45%), #f2f6fb;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 10px;
+        color: var(--muted);
+      }
+
+      .asset-id {
+        color: var(--cyan);
+        font-size: 0.42em;
+        font-weight: 900;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .asset-title {
+        color: #14345e;
+        font-size: 0.74em;
+        font-weight: 850;
+        line-height: 1.28;
+      }
+
+      .asset-note {
+        max-width: 920px;
+        color: #7a8899;
+        font-size: 0.46em;
+        line-height: 1.5;
+      }
+
+      .demo-shell {
+        border-radius: 22px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.06);
+        padding: 16px;
+      }
+
+      .demo-placeholder {
+        min-height: 440px;
+        border-radius: 20px;
+        border: 1px dashed rgba(30, 138, 100, 0.24);
+        background:
+          radial-gradient(circle at 50% 10%, rgba(30, 138, 100, 0.08), transparent 45%), #eefaf5;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 18px;
+        padding: 22px;
+      }
+
+      .demo-visual,
+      .demo-panel {
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+      }
+
+      .demo-visual {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px;
+      }
+
+      .demo-panel {
+        padding: 22px 24px;
+      }
+
+      .demo-panel h4 {
+        color: var(--green);
+      }
+
+      .formula {
+        margin: 14px 0;
+        padding: 18px 22px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(31, 56, 88, 0.05);
+        font-size: 0.82em !important;
+        font-weight: 850;
+        color: #14345e;
+        text-align: center;
+        line-height: 1.42 !important;
+      }
+
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .question .q {
+        display: block;
+        color: var(--amber);
+        font-size: 0.68em;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 0.35em;
+      }
+
+      .question {
+        margin-top: 24px;
+        padding: 22px 26px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, rgba(154, 93, 0, 0.08), rgba(21, 125, 184, 0.03));
+        border: 1px solid rgba(154, 93, 0, 0.22);
+        border-left: 7px solid var(--amber);
+      }
+
+      .activity.card {
+        box-shadow: none;
+      }
+
+      .activity.ai.card {
+        background: linear-gradient(135deg, rgba(30, 138, 100, 0.08), rgba(21, 125, 184, 0.03));
+      }
+
+      .tag-red {
+        color: var(--red) !important;
+      }
+
+      .tag-green {
+        color: var(--green) !important;
+      }
+
+      .tag-amber {
+        color: var(--amber) !important;
+      }
+
+      .tag-blue {
+        color: var(--blue) !important;
+      }
+
+      .right {
+        text-align: right !important;
+      }
+
+      .center {
+        text-align: center !important;
+      }
+
+      .two-col-lean {
+        display: grid;
+        grid-template-columns: 0.9fr 1.1fr;
+        gap: 26px;
+        align-items: center;
+      }
+
+      @media (max-width: 900px) {
+        .summary-grid,
+        .two-col-lean,
+        .demo-placeholder {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Chapter 5 additions: all new pages retain the Chapter 4 design tokens. */
+      .reveal .slides section {
+        box-sizing: border-box;
+      }
+
+      .reveal .slides section:not(.stack) {
+        text-align: left;
+      }
+
+      .reveal .slides section > .eyebrow,
+      .reveal .slides section > h2 {
+        flex-shrink: 0;
+      }
+
+      .reveal .slides section h2 {
+        font-size: 1.43em;
+        line-height: 1.19;
+        margin: 0.06em 0 0.34em;
+      }
+
+      .reveal .slides .lead {
+        max-width: 1350px !important;
+      }
+
+      .reveal .slides .sublead {
+        font-size: 0.67em !important;
+        line-height: 1.4 !important;
+      }
+
+      .reveal .slides .card {
+        padding: 22px 25px;
+      }
+
+      .reveal .slides .card p,
+      .reveal .slides .card li {
+        font-size: 0.61em;
+        line-height: 1.45;
+        margin: 0.12em 0;
+      }
+
+      .reveal .slides .card .mini {
+        font-size: 0.51em;
+        color: var(--muted);
+      }
+
+      .reveal .slides .card h3 {
+        font-size: 0.82em;
+        margin: 0 0 0.3em;
+      }
+
+      .reveal .slides .flow {
+        margin: 15px 0 8px;
+        gap: 9px;
+      }
+
+      .reveal .slides .flow .node {
+        font-size: 0.55em;
+        padding: 15px 18px;
+        min-width: 150px;
+      }
+
+      .reveal .slides .flow .arrow {
+        font-size: 0.75em;
+      }
+
+      .reveal .slides .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+        align-items: stretch;
+      }
+
+      .reveal .slides .three-col {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .reveal .slides .compact-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .reveal .slides .stack-flow {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .reveal .slides .stage {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        padding: 13px 20px;
+        text-align: center;
+        font-size: 0.57em;
+      }
+
+      .reveal .slides .stage strong {
+        display: block;
+        color: var(--cyan);
+      }
+
+      .reveal .slides .formula {
+        background: #eef5fb;
+        border-left: 6px solid var(--blue);
+        border-radius: 15px;
+        padding: 19px 26px;
+        font-size: 0.93em;
+        text-align: center;
+        letter-spacing: 0.02em;
+        margin: 12px 0;
+      }
+
+      .reveal .slides .formula small {
+        display: block;
+        font-size: 0.54em;
+        margin-top: 6px;
+        color: var(--muted);
+        letter-spacing: 0;
+      }
+
+      .reveal .slides .note-strip {
+        background: #f0f6fc;
+        border: 1px solid rgba(21, 125, 184, 0.2);
+        border-radius: 16px;
+        padding: 14px 20px;
+        font-size: 0.59em;
+        line-height: 1.5;
+        margin-top: 15px;
+      }
+
+      .reveal .slides .note-strip.warn {
+        background: #fff8ee;
+        border-color: rgba(154, 93, 0, 0.25);
+      }
+
+      .reveal .slides .note-strip.ok {
+        background: #eef9f4;
+        border-color: rgba(30, 138, 100, 0.23);
+      }
+
+      .reveal .slides .item-list {
+        display: grid;
+        gap: 12px;
+        margin: 12px 0;
+      }
+
+      .reveal .slides .item {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        background: white;
+        border: 1px solid var(--line);
+        padding: 13px 19px;
+        border-radius: 15px;
+        font-size: 0.62em;
+      }
+
+      .reveal .slides .item .number {
+        background: #e9f3fb;
+        color: #176ea7;
+        font-weight: 800;
+        border-radius: 12px;
+        display: inline-flex;
+        width: 44px;
+        height: 44px;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .reveal .slides .item b {
+        color: var(--cyan);
+      }
+
+      .reveal .slides .item span.desc {
+        font-size: 0.85em;
+        color: var(--muted);
+      }
+
+      .reveal .slides .media-placeholder {
+        width: 100%;
+        min-height: 290px;
+        background: repeating-linear-gradient(
+          135deg,
+          #f2f6fb,
+          #f2f6fb 14px,
+          #edf3f9 14px,
+          #edf3f9 28px
+        );
+        border: 2px dashed rgba(21, 125, 184, 0.4);
+        border-radius: 22px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 11px;
+        padding: 26px 30px;
+        margin: 14px auto;
+      }
+
+      .reveal .slides .media-placeholder.compact {
+        min-height: 230px;
+      }
+
+      .reveal .slides .media-placeholder .media-id {
+        background: #dfeef9;
+        border: 1px solid #bedbed;
+        border-radius: 999px;
+        color: #165d8c;
+        font-size: 0.43em;
+        padding: 7px 18px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+      }
+
+      .reveal .slides .media-placeholder .media-title {
+        font-size: 0.89em;
+        font-weight: 780;
+        color: #173b63;
+      }
+
+      .reveal .slides .media-placeholder .media-description {
+        max-width: 1100px;
+        font-size: 0.56em;
+        color: #5e7287;
+        line-height: 1.45;
+      }
+
+      .reveal .slides .media-placeholder.demo {
+        background: linear-gradient(135deg, #eff8fc, #ecf3fc);
+        border-color: #2f89b9;
+      }
+
+      .reveal .slides .media-placeholder.demo .media-id {
+        background: #d5eefa;
+      }
+
+      .reveal .slides .media-placeholder .link-hint {
+        color: #1975ae;
+        font-size: 0.48em;
+        font-weight: 700;
+      }
+
+      .reveal .slides pre {
+        box-shadow: none;
+        margin: 15px auto;
+        width: 100%;
+        background: #172d46;
+        color: #f5f8ff;
+        border-radius: 18px;
+        padding: 20px 24px;
+        border: 1px solid #35506b;
+        font-size: 0.55em;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+
+      .reveal .slides pre code {
+        background: transparent;
+        color: inherit;
+        font-size: 1em;
+        line-height: 1.5;
+        max-height: none;
+        padding: 0;
+      }
+
+      .reveal .slides table {
+        font-size: 0.56em;
+      }
+
+      .reveal .slides th,
+      .reveal .slides td {
+        padding: 0.5em 0.6em;
+      }
+
+      .reveal .slides .question-card {
+        border: 2px solid rgba(47, 100, 200, 0.23);
+        border-left: 8px solid var(--blue);
+        background: #f6f9ff;
+        padding: 20px 24px;
+        border-radius: 18px;
+        font-size: 0.72em;
+        line-height: 1.48;
+      }
+
+      .reveal .slides .question-card .answers {
+        display: grid;
+        gap: 8px;
+        margin-top: 14px;
+        font-size: 0.83em;
+      }
+
+      .reveal .slides .question-card .answers span {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 9px 13px;
+      }
+
+      .reveal .slides .tiny {
+        font-size: 0.51em !important;
+        color: var(--muted);
+        line-height: 1.4 !important;
+      }
+
+      .reveal .slides .summary-list {
+        display: grid;
+        gap: 14px;
+        margin-top: 12px;
+      }
+
+      .reveal .slides .summary-list .item {
+        padding: 14px 19px;
+      }
+
+      .reveal .slides .title-slide .eyebrow {
+        font-size: 0.45em;
+      }
+
+      .reveal .slides .title-slide h1 {
+        font-size: 2.05em;
+      }
+
+      .reveal .slides .title-slide .lead {
+        font-size: 0.87em !important;
+      }
+
+      .reveal .slides .title-flow .chip {
+        font-size: 0.5em;
+      }
+
+      .reveal .slides .activity {
+        padding: 16px 22px;
+        margin-top: 16px;
+      }
+
+      .reveal .slides .activity p {
+        font-size: 0.62em;
+      }
+
+      .reveal .slides .slide-no {
+        right: 6px;
+        top: 0;
+      }
+
+      .reveal .slides section.present > .eyebrow:not(.fragment),
+      .reveal .slides section.active-slide > .eyebrow:not(.fragment) {
+        animation: chapter5Fade 0.3s both;
+      }
+
+      .reveal .slides section.present > h2:not(.fragment),
+      .reveal .slides section.active-slide > h2:not(.fragment) {
+        animation: chapter5Fade 0.45s 0.08s both;
+      }
+
+      @keyframes chapter5Fade {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      .reveal .slides .flow-marker {
+        display: inline-block;
+        font-weight: 800;
+        font-size: 0.8em;
+        color: var(--cyan);
+        padding: 0 8px;
+      }
+
+      .reveal .slides .two-col .media-placeholder {
+        min-height: 240px;
+      }
+
+      .reveal .slides .grid3 .card {
+        padding: 18px 20px;
+      }
+
+      /* Chapter 7 - student-facing real placeholders and portability improvements */
+      .reveal .slides section {
+        box-sizing: border-box;
+      }
+      .reveal .slides section h2 {
+        max-width: 1330px;
+      }
+      .reveal .slides .asset-shell {
+        box-shadow: 0 10px 24px rgba(31, 56, 88, 0.055);
+        padding: 0 !important;
+      }
+      .reveal .asset-holder {
+        width: 100%;
+        height: 100%;
+        padding: 20px 32px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        background: #f2f6fb;
+        color: #587085;
+        gap: 6px;
+      }
+      .reveal .asset-pictogram {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05em;
+        line-height: 1;
+        color: #157db8;
+        opacity: 0.48;
+        margin: 2px 0 8px;
+      }
+      .reveal .asset-tag {
+        display: inline-block;
+        border: 1px solid rgba(21, 125, 184, 0.28);
+        background: #eaf4fc;
+        color: #157db8;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.38em;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+      .reveal .asset-holder strong {
+        font-size: 0.79em;
+        color: #173856;
+        font-weight: 760;
+        margin: 7px 0 3px;
+      }
+      .reveal .asset-holder small {
+        font-size: 0.39em;
+        max-width: 1000px;
+        line-height: 1.42;
+        color: #61758a;
+        margin: 0;
+      }
+      .reveal .asset-holder .ph-desc {
+        font-size: 0.49em;
+        color: #415c74;
+        margin: 3px 0 6px;
+      }
+      .reveal .asset-holder .ph-legacy {
+        font-size: 0.34em;
+        color: #7b8fa4;
+        max-width: 1160px;
+      }
+      .reveal .asset-holder .ph-target {
+        font-size: 0.32em;
+        color: #7b8fa4;
+      }
+      .reveal .asset-shell img.media-loaded,
+      .reveal .asset-shell iframe.demo-loaded {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: white;
+        object-fit: contain;
+      }
+      .reveal .slides .item-list .item {
+        font-size: 0.66em;
+      }
+      .reveal .slides .lesson-list li {
+        margin: 0.25em 0;
+      }
+      .reveal .slides .card p {
+        line-height: 1.46;
+      }
+      .reveal .slides .mathbox {
+        font-size: 0.78em;
+      }
+      .reveal .slides pre {
+        width: 100%;
+        font-size: 0.58em !important;
+        line-height: 1.27 !important;
+        max-height: 620px;
+        overflow: auto;
+      }
+      .reveal .slides pre code {
+        font-size: 1em !important;
+        line-height: 1.32;
+        max-height: 610px;
+        overflow: auto;
+      }
+      .reveal .slides .two-col .media-shell {
+        margin: 0;
+      }
+      .reveal .slides section .two-col .card {
+        padding: 16px 21px;
+      }
+      .reveal .slides .asset-shell {
+        max-width: 100%;
+      }
+      .reveal .slides .asset-shell .ph-desc {
+        word-break: break-word;
+      }
+      .reveal .slides .question-card {
+        margin-top: 15px;
+      }
+      .reveal .slides table {
+        max-width: 100%;
+      }
+      .reveal .slides .node {
+        min-width: 160px;
+      }
+      .reveal .slides .three-col {
+        gap: 18px;
+      }
+      .reveal .slides .card {
+        padding: 22px 23px;
+      }
+      .reveal .slides .slide-no {
+        right: 8px;
+        top: 6px;
+      }
+      /* Avoid logo overlap with title when user adds existing chapter logo. */
+      .reveal .slides section h1,
+      .reveal .slides section h2 {
+        padding-right: 94px;
+      }
+      /* Offline Reveal-style presentation fallback (when dist/reveal.js is not present) */
+      body.fallback {
+        margin: 0;
+        overflow: hidden;
+        background: #f7f9fc;
+      }
+      body.fallback .reveal {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        width: 100vw;
+        height: 100vh;
+        font-size: 40px !important;
+      }
+      body.fallback .reveal .slides {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1600px;
+        height: 900px;
+        transform: translate(-50%, -50%) scale(var(--fallback-scale, 0.7));
+        transform-origin: center center;
+        text-align: left;
+        overflow: hidden;
+        margin: 0;
+      }
+      body.fallback .reveal .slides > section {
+        display: none;
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        width: 1600px;
+        height: 900px;
+        box-sizing: border-box;
+        padding: 62px 80px 55px;
+        margin: 0;
+        background: #f7f9fc;
+      }
+      body.fallback .reveal .slides > section.is-visible,
+      body.fallback .reveal .slides > section.is-parent-active {
+        display: block;
+      }
+      body.fallback .reveal .slides > section.is-parent-active {
+        padding: 0;
+      }
+      body.fallback .reveal .slides > section.is-parent-active > section {
+        display: none;
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        width: 1600px;
+        height: 900px;
+        box-sizing: border-box;
+        padding: 62px 80px 55px;
+        margin: 0;
+        background: #f7f9fc;
+      }
+      body.fallback .reveal .slides > section.is-parent-active > section.is-visible {
+        display: block;
+      }
+      body.fallback .reveal .slides .fragment:not(.visible) {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        transform: translateY(14px);
+      }
+      body.fallback .reveal .slides .fragment.visible {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+      }
+      body.fallback .reveal .slides .notes {
+        display: none !important;
+      }
+      body.fallback .reveal .slides .title-slide {
+        padding-top: 85px;
+      }
+      body.fallback .reveal .slides pre code {
+        white-space: pre;
+      }
+      .fallback-hud {
+        display: none;
+        position: fixed;
+        right: 17px;
+        bottom: 13px;
+        padding: 8px 14px;
+        z-index: 999;
+        color: #476784;
+        background: rgba(255, 255, 255, 0.88);
+        border: 1px solid #d9e6ef;
+        border-radius: 12px;
+        font:
+          600 13px/1.4 system-ui,
+          sans-serif;
+        box-shadow: 0 3px 12px #d9e6ef;
+      }
+      body.fallback .fallback-hud {
+        display: block;
+      }
+      .fallback-hud button {
+        border: 0;
+        background: transparent;
+        color: #157db8;
+        cursor: pointer;
+        font: inherit;
+        padding: 0 8px;
+      }
+      body.fallback.fallback-print {
+        height: auto;
+        overflow: visible;
+      }
+      @media print {
+        body.fallback.fallback-print .reveal,
+        body.fallback.fallback-print .reveal .slides {
+          position: static !important;
+          display: block !important;
+          transform: none !important;
+          width: 1600px !important;
+          height: auto !important;
+          overflow: visible !important;
+        }
+        body.fallback.fallback-print .reveal .slides > section {
+          position: static !important;
+          display: block !important;
+          width: 1600px;
+          height: auto !important;
+          padding: 0 !important;
+          overflow: visible !important;
+        }
+        body.fallback.fallback-print .reveal .slides > section:not(:has(section)),
+        body.fallback.fallback-print .reveal .slides > section > section {
+          position: relative !important;
+          inset: auto !important;
+          display: block !important;
+          box-sizing: border-box !important;
+          width: 1600px !important;
+          height: 900px !important;
+          padding: 62px 80px 50px !important;
+          page-break-after: always !important;
+          break-after: page !important;
+          overflow: hidden !important;
+          background: #f7f9fc !important;
+        }
+        body.fallback.fallback-print .reveal .slides .fragment {
+          opacity: 1 !important;
+          visibility: visible !important;
+          transform: none !important;
+        }
+        body.fallback.fallback-print .fallback-hud {
+          display: none !important;
+        }
+        @page {
+          size: 16in 9in;
+          margin: 0;
+        }
+      }
+
+      .reveal {
+        font-size: 40px;
+        background: var(--bg);
+      }
+      .reveal .slides section .page-body {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .reveal .slides section .page-body h2 {
+        padding-right: 105px;
+        margin-bottom: 18px;
+      }
+      .reveal .slides section .page-body p {
+        margin: 0.35em 0;
+      }
+      .reveal .slides .card p {
+        font-size: 0.67em;
+      }
+      .reveal .slides .card h3 {
+        font-size: 0.86em;
+      }
+      .reveal .slides .note-strip {
+        font-size: 0.65em;
+      }
+      .reveal .slides .asset-holder strong {
+        font-size: 0.69em;
+      }
+      .reveal .slides .asset-holder .ph-desc {
+        font-size: 0.49em;
+      }
+      .reveal .slides .asset-holder small {
+        font-size: 0.37em;
+      }
+      .reveal .slides .asset-holder .ph-target {
+        font-size: 0.34em;
+      }
+      .reveal .slides .asset-shell {
+        margin: 12px 0;
+      }
+      .reveal .slides pre {
+        background: #fff;
+        color: #203044;
+        border: 1px solid var(--line);
+        padding: 16px 22px;
+        font-family: Consolas, monospace;
+        white-space: pre-wrap;
+      }
+      .reveal .slides pre code,
+      .reveal .slides pre code.hljs {
+        background: #fff !important;
+        color: #203044;
+        display: block;
+        padding: 0;
+        white-space: pre-wrap;
+      }
+      .reveal .slides pre .kw {
+        color: #2f64c8;
+        font-weight: bold;
+      }
+      .reveal .slides pre .cm {
+        color: #1e8a64;
+      }
+      .reveal .slides pre .num {
+        color: #9a5d00;
+      }
+      .reveal .slides .formula {
+        font-family:
+          Cambria Math,
+          STIX Two Math,
+          serif;
+        font-size: 0.98em;
+      }
+      .reveal .slides .slide-no {
+        top: 0;
+        right: 145px;
+      }
+      .reveal .slides .page-body table {
+        font-size: 0.68em;
+      }
+      .reveal .slides .page-body td,
+      .reveal .slides .page-body th {
+        padding: 0.48em 0.6em;
+      }
+      .reveal .slides .title-slide {
+        height: auto;
+        min-height: 480px;
+        padding: 0 !important;
+      }
+      .reveal .slides .title-slide::after {
+        display: none;
+      }
+      .reveal .slides .page-body .split {
+        display: grid;
+        grid-template-columns: 1fr 1.12fr;
+        gap: 24px;
+        align-items: center;
+      }
+      .reveal .slides .split .asset-shell {
+        margin: 0;
+      }
+      .reveal .slides .page-body .compact .card {
+        padding: 17px 20px;
+      }
+      .reveal .slides .page-body .compact .card p {
+        font-size: 0.59em;
+      }
+      .reveal .slides .page-body .matrix {
+        font:
+          0.83em/1.5 Consolas,
+          monospace;
+        white-space: pre;
+        text-align: center;
+      }
+      .reveal .slides .page-body .swatch {
+        height: 76px;
+        border: 1px solid #c8d2df;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 0.62em;
+        font-weight: bold;
+      }
+      .course-logo-placeholder {
+        position: fixed;
+        right: 24px;
+        top: 16px;
+        z-index: 30;
+        font:
+          600 13px/1.2 system-ui,
+          sans-serif;
+        color: #708296;
+        border: 1px dashed #9aaec2;
+        border-radius: 6px;
+        padding: 9px 13px;
+        background: #f7f9fc;
+      }
+      .reveal .slides section aside.notes {
+        display: none !important;
+      }
+      body.fallback .reveal .slides > section.is-visible,
+      body.fallback .reveal .slides > section.is-parent-active > section.is-visible {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 58px 80px 55px;
+      }
+      body.fallback .reveal .slides .slide-no {
+        right: 225px;
+        top: 28px;
+      }
+      body.fallback .reveal .slides .page-body {
+        max-height: 787px;
+      }
+      body.fallback .reveal .slides .title-slide {
+        justify-content: center;
+      }
+      #notes-panel {
+        position: fixed;
+        z-index: 1000;
+        right: 12px;
+        top: 52px;
+        width: min(660px, 90vw);
+        max-height: 83vh;
+        overflow: auto;
+        background: white;
+        border: 1px solid #9aaec2;
+        border-radius: 12px;
+        padding: 18px 22px;
+        box-shadow: 0 8px 26px #20304433;
+        color: #203044;
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+        white-space: pre-wrap;
+      }
+      #notes-panel[hidden] {
+        display: none;
+      }
+      #notes-panel button {
+        float: right;
+        cursor: pointer;
+      }
+      @media print {
+        .course-logo-placeholder,
+        #notes-panel,
+        .fallback-hud {
+          display: none !important;
+        }
+        body.fallback.fallback-print .reveal .slides > section:not(:has(section)),
+        body.fallback.fallback-print .reveal .slides > section > section {
+          display: flex !important;
+          flex-direction: column;
+          justify-content: center;
+        }
+        @page {
+          size: 1600px 900px;
+          margin: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="course-logo-placeholder">学院 LOGO · 占位</div>
+    <div class="reveal">
+      <div class="slides">
+        <section id="sec-1">
+          <section id="sec-1-1" data-timing="80" data-page="1">
+            <span class="slide-no">#sec-1-1</span>
+            <div class="page-body">
+              <div class="title-slide">
+                <div class="eyebrow">Computer Graphics · Chapter 8 · 01</div>
+                <h1>帧缓存基础与像素处理</h1>
+                <p class="fragment fade-up lead">从“计算一个片元的颜色”到“决定最后的像素值”。</p>
+                <div class="flow">
+                  <span class="node fragment fade-up">颜色 / 深度 / 模板</span
+                  ><span class="arrow fragment fade-up">→</span
+                  ><span class="node fragment fade-up">Alpha混合</span
+                  ><span class="arrow fragment fade-up">→</span
+                  ><span class="node fragment fade-up">图像滤波</span>
+                </div>
+                <div class="note-strip fragment fade-up">
+                  第八章 · 使用帧缓存 ｜ 第1课时 · 40分钟
+                </div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】导入与课程目标；本组4分钟。建议本页80秒；课堂累计 00:00–01:20。
+              【讲解】开场：回忆第1章帧缓存、第5章深度测试、第7章纹理采样。
+            </aside>
+          </section>
+          <section id="sec-1-2" data-timing="80" data-page="2">
+            <span class="slide-no">#sec-1-2</span>
+            <div class="page-body">
+              <div class="eyebrow">Bridge-in · Same scene</div>
+              <h2>为什么同一模型可以有不同显示效果？</h2>
+              <div class="split">
+                <div class="two-col">
+                  <div class="card fragment fade-up">
+                    <h3>不透明</h3>
+                    <p>仅保留通过深度测试的表面。</p>
+                  </div>
+                  <div class="card fragment fade-up">
+                    <h3>半透明</h3>
+                    <p>多个表面共同贡献颜色。</p>
+                  </div>
+                </div>
+                <div class="note-strip fragment fade-up">几何不变，改变缓存操作。</div>
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 350px"
+                  data-resource="R08-09"
+                  data-kind="图"
+                  data-target="images/chap08/ch08-R08-09.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">生成图 · R08-09</span><strong>半透明医学模型</strong
+                    ><small class="ph-desc">不透明骨骼和内部结构、半透明外壳</small
+                    ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                    ><small class="ph-target">images/chap08/ch08-R08-09.png</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】导入与课程目标；本组4分钟。建议本页80秒；课堂累计 01:20–02:40。
+              【讲解】固定几何、相机、光照，只比较透明处理。 【R08-09 · 生成图 · 半透明医学模型】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。同一合成教学用人体局部模型，不使用真实患者影像。三栏：不透明外壳遮挡内部、正确半透明外壳可见内部、错误关闭深度测试导致被遮挡结构错误显露。相同几何、视角、灯光，明确第三栏是错误示意。
+              【建议文件位置】images/chap08/ch08-R08-09.png
+            </aside>
+          </section>
+          <section id="sec-1-3" data-timing="80" data-page="3">
+            <span class="slide-no">#sec-1-3</span>
+            <div class="page-body">
+              <div class="eyebrow">Learning goals</div>
+              <h2>本课要解决三个问题</h2>
+              <div class="three-col">
+                <div class="card fragment fade-up">
+                  <h3>保存什么？</h3>
+                  <p>颜色、深度、模板；数据如何对应像素。</p>
+                </div>
+                <div class="card fragment fade-up">
+                  <h3>怎样更新？</h3>
+                  <p>源与目标混合、透明排序、深度写入。</p>
+                </div>
+                <div class="card fragment fade-up">
+                  <h3>怎样处理？</h3>
+                  <p>多样本覆盖、邻域卷积及图像效果。</p>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                学完能解释缓存作用、算混合颜色、读懂基础着色器。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】导入与课程目标；本组4分钟。建议本页80秒；课堂累计 02:40–04:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+        </section>
+        <section id="sec-2">
+          <section id="sec-2-1" data-timing="69" data-page="4">
+            <span class="slide-no">#sec-2-1</span>
+            <div class="page-body">
+              <div class="eyebrow">Concept · Pipeline</div>
+              <h2>帧缓存究竟位于哪里？</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 395px"
+                data-resource="R08-01"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-01.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-01</span><strong>帧缓存位于流水线末端</strong
+                  ><small class="ph-desc"
+                    >片元输出 → 测试/混合 → 颜色、深度、模板 → 显示或复用</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-01.png</small>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                片元着色器给出候选颜色；逐片元操作决定是否以及如何更新缓存。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】帧缓存基础；本组8分钟。建议本页69秒；课堂累计 04:00–05:09。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-01 · 生成图 ·
+              帧缓存位于流水线末端】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。绘制从顶点处理、光栅化、片元着色到逐片元操作的简明流程。右侧三个数据平面，颜色输出至Canvas或作为离屏纹理复用；深度和模板分别以测试与更新箭头连接逐片元操作。不要暗示片元直接覆盖颜色，也不要把缓存反馈画成同一绘制的非法读写。
+              【建议文件位置】images/chap08/ch08-R08-01.png
+            </aside>
+          </section>
+          <section id="sec-2-2" data-timing="69" data-page="5">
+            <span class="slide-no">#sec-2-2</span>
+            <div class="page-body">
+              <div class="eyebrow">Concept · Data planes</div>
+              <h2>帧缓存不是一张简单的RGB图片</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 385px"
+                data-resource="R08-02"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-02.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-02</span><strong>同一像素的三类数据</strong
+                  ><small class="ph-desc">相同网格位置：RGBA、深度、模板整数标记</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-02.png</small>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                同一位置可以同时保存颜色、深度、模板数据；不同附件可以有不同格式。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】帧缓存基础；本组8分钟。建议本页69秒；课堂累计 05:09–06:18。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-02 · 生成图 ·
+              同一像素的三类数据】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。三栏同一简化场景8×6像素网格，近处方块遮挡远处圆。颜色图真实遮挡；深度图使用近暗远亮并带图例；模板图独立预先标记圆形ROI（0/1，不依赖物体颜色）。高亮同一个网格格子，并列举该处RGBA、z=0.3、stencil=1。明确模板值只是示例标记。
+              【建议文件位置】images/chap08/ch08-R08-02.png
+            </aside>
+          </section>
+          <section id="sec-2-3" data-timing="69" data-page="6">
+            <span class="slide-no">#sec-2-3</span>
+            <div class="page-body">
+              <div class="eyebrow">Types · Data</div>
+              <h2>按数据内容分类</h2>
+              <table class="fragment fade-up">
+                <thead>
+                  <tr>
+                    <th>缓存</th>
+                    <th>保存内容</th>
+                    <th>功能</th>
+                    <th>示例</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>颜色</td>
+                    <td>RGBA</td>
+                    <td>显示与混合</td>
+                    <td>图像合成</td>
+                  </tr>
+                  <tr>
+                    <td>深度</td>
+                    <td>窗口空间深度</td>
+                    <td>可见性比较</td>
+                    <td>隐藏面消除</td>
+                  </tr>
+                  <tr>
+                    <td>模板</td>
+                    <td>整数标记</td>
+                    <td>选择性更新</td>
+                    <td>区域遮罩</td>
+                  </tr>
+                  <tr>
+                    <td>深度-模板</td>
+                    <td>组合数据</td>
+                    <td>深度与模板测试</td>
+                    <td>复杂遮挡与遮罩</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="note-strip fragment fade-up">
+                Alpha是颜色分量，不是独立的缓存类型。附件按需存在。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】帧缓存基础；本组8分钟。建议本页69秒；课堂累计 06:18–07:27。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-2-4" data-timing="69" data-page="7">
+            <span class="slide-no">#sec-2-4</span>
+            <div class="page-body">
+              <div class="eyebrow">Types · Three dimensions</div>
+              <h2>三种分类维度，不要混为一谈</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 380px"
+                data-resource="R08-03"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-03.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-03</span><strong>三种分类维度</strong
+                  ><small class="ph-desc">数据内容 / 输出目标 / 显示组织</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-03.png</small>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                颜色/深度/模板是内容；默认/离屏是目标；前/后缓存是显示组织。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】帧缓存基础；本组8分钟。建议本页69秒；课堂累计 07:27–08:36。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-03 · 生成图 ·
+              三种分类维度】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。三个并列分类树：存储内容→颜色/深度/模板；绘制目标→默认帧缓存/自定义FBO；显示组织→单缓存/双缓存概念。旁边标注一个FBO可组合颜色和深度附件；三个维度不是互斥的同一分类。
+              【建议文件位置】images/chap08/ch08-R08-03.png
+            </aside>
+          </section>
+          <section id="sec-2-5" data-timing="68" data-page="8">
+            <span class="slide-no">#sec-2-5</span>
+            <div class="page-body">
+              <div class="eyebrow">Depth buffer · One pixel</div>
+              <h2>深度缓存如何决定谁可见？</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 350px"
+                data-resource="R08-04"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-04.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-04</span><strong>深度测试与更新</strong
+                  ><small class="ph-desc">同一位置深度0.6，新片元0.8或0.3</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-04.png</small>
+                </div>
+              </div>
+              <table class="fragment fade-up">
+                <thead>
+                  <tr>
+                    <th>新片元</th>
+                    <th>结果</th>
+                    <th>颜色 / 深度</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>z=0.8</td>
+                    <td>LESS失败</td>
+                    <td>蓝 / 0.6</td>
+                  </tr>
+                  <tr>
+                    <td>z=0.3</td>
+                    <td>LESS通过</td>
+                    <td>红 / 0.3</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <aside class="notes">
+              【教学环节】帧缓存基础；本组8分钟。建议本页68秒；课堂累计 08:36–09:44。
+              【讲解】假设DEPTH_TEST、深度写入开启，无混合；窗口空间近小远大。 【R08-04 · 生成图 ·
+              深度测试与更新】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。两行严格同一目标蓝色、z=0.6。第一行红色z=0.8，LESS失败，保持蓝、0.6；第二行红色z=0.3，LESS通过，变红、0.3；假设深度写入开启且未混合。注明深度为窗口空间值，近小远大。
+              【建议文件位置】images/chap08/ch08-R08-04.png
+            </aside>
+          </section>
+          <section id="sec-2-6" data-timing="68" data-page="9">
+            <span class="slide-no">#sec-2-6</span>
+            <div class="page-body">
+              <div class="eyebrow">Stencil · Region mask</div>
+              <h2>模板缓存：把绘制限制在某个区域</h2>
+              <div class="split">
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 340px"
+                  data-resource="R08-05"
+                  data-kind="图"
+                  data-target="images/chap08/ch08-R08-05.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">生成图 · R08-05</span><strong>模板测试与区域限制</strong
+                    ><small class="ph-desc">圆形ROI掩码：仅允许标记1的片元绘制</small
+                    ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                    ><small class="ph-target">images/chap08/ch08-R08-05.png</small>
+                  </div>
+                </div>
+                <div class="two-col">
+                  <div class="card fragment fade-up">
+                    <h3>模板值</h3>
+                    <p>每个位置预先写入整数标记，例如0或1。</p>
+                  </div>
+                  <div class="card fragment fade-up">
+                    <h3>测试条件</h3>
+                    <p>例如仅允许模板值为1的片元更新颜色。</p>
+                  </div>
+                </div>
+                <div class="note-strip fragment fade-up">不是Alpha，也不是深度。</div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】帧缓存基础；本组8分钟。建议本页68秒；课堂累计 09:44–10:52。
+              【讲解】医学图像ROI仅为教学例，不要求完整stencilFunc和stencilOp。 【R08-05 · 生成图 ·
+              模板测试与区域限制】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。三栏同一合成灰度网格图：先显示模板整数0/1圆形区域，再显示覆盖整个矩形的青色候选层，最后仅圆内变青；模板测试EQUAL
+              1，深度关闭，颜色遮罩不变。标注模板整数不是透明度。
+              【建议文件位置】images/chap08/ch08-R08-05.png
+            </aside>
+          </section>
+          <section id="sec-2-7" data-timing="68" data-page="10">
+            <span class="slide-no">#sec-2-7</span>
+            <div class="page-body">
+              <div class="eyebrow">API · Clear vs test</div>
+              <h2>清空缓存，不等于开启测试</h2>
+              <div class="split">
+                <pre
+                  class="fragment fade-up"
+                ><code data-noescape class="language-javascript nohighlight">gl.enable(gl.DEPTH_TEST);
+gl.depthMask(true);
+gl.clearColor(0, 0, 0, 1);
+gl.clearDepth(1);
+gl.clear(gl.COLOR_BUFFER_BIT |
+         gl.DEPTH_BUFFER_BIT);</code></pre>
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 340px"
+                  data-resource="D08-01"
+                  data-kind="Demo"
+                  data-target="./Chap_demos/chap8/D08-01_帧缓存数据观察器.html"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▣</div>
+                    <span class="asset-tag">Demo · D08-01</span><strong>帧缓存数据观察器</strong
+                    ><small class="ph-desc">同步展示颜色、深度、模板区域，点击查看像素</small
+                    ><a
+                      href="./Chap_demos/chap8/D08-01_帧缓存数据观察器.html"
+                      target="_blank"
+                      rel="noopener"
+                      >打开互动实验 ↗</a
+                    >
+                  </div>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                clear准备初始数据；测试比较新片元与已有值；写入由状态控制。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】帧缓存基础；本组8分钟。建议本页68秒；课堂累计 10:52–12:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【D08-01 · Demo ·
+              帧缓存数据观察器】
+              制作可独立运行的单页HTML教学Demo；全部CSS、JS内嵌，不使用外部库、CDN、图片或字体。1600×900适配，白底、深蓝#153653、蓝灰#597083、青蓝#11879B，大字号中文，响应式布局，所有控件实时更新，支持鼠标与触屏，提供重置及错误提示。WebGL2绘制旋转球体与方块，颜色纹理和深度纹理作为FBO附件；以着色器显示深度（注明窗口深度非线性），模板区域用真实模板测试绘制可见掩码而非伪称readPixels读模板。选择像素时显示RGBA、对应深度可通过独立编码Pass读取、模板掩码已知值。允许开启/关闭深度测试，重置深度状态。
+              输出完整HTML代码；在现代浏览器运行核验交互和边界情况。
+              【建议文件位置】./Chap_demos/chap8/D08-01_帧缓存数据观察器.html
+            </aside>
+          </section>
+        </section>
+        <section id="sec-3">
+          <section id="sec-3-1" data-timing="70" data-page="11">
+            <span class="slide-no">#sec-3-1</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.1 · Opacity</div>
+              <h2>Alpha：不透明度与颜色不是一回事</h2>
+              <div class="split">
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 350px"
+                  data-resource="T08-01"
+                  data-kind="图"
+                  data-target="images/chap08/ch08-T08-01.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">教材图 · T08-01</span
+                    ><strong>半透明与不透明多边形</strong
+                    ><small class="ph-desc">颜色重叠及遮挡</small
+                    ><small
+                      >资源占位 · 本页演讲者备注含完整提示词/来源；复用上传教材
+                      chap8_clean.pdf，PDF第2页，图8.1</small
+                    ><small class="ph-target">images/chap08/ch08-T08-01.png</small>
+                  </div>
+                </div>
+                <p class="fragment fade-up lead">α=0 完全透明；α=1 完全不透明。</p>
+                <p class="fragment fade-up">
+                  源（source）是当前片元；目标（destination）是对应缓存中原有像素。
+                </p>
+                <div class="note-strip fragment fade-up">
+                  透明度 = 1 − α。此处是简化合成，不模拟折射。
+                </div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 Alpha混合；本组7分钟。建议本页70秒；课堂累计 12:00–13:10。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【T08-01 · 教材图 ·
+              半透明与不透明多边形】 复用上传教材 chap8_clean.pdf，PDF第2页，图8.1。
+              仅裁取图主体，保留原有图中必要标注，不重新生成；内部课堂使用。
+              【建议文件位置】images/chap08/ch08-T08-01.png
+            </aside>
+          </section>
+          <section id="sec-3-2" data-timing="70" data-page="12">
+            <span class="slide-no">#sec-3-2</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.1 · Blending equation</div>
+              <h2>源颜色如何与已有颜色组合？</h2>
+              <div class="formula fragment fade-up">
+                C<sub>out</sub> = F<sub>s</sub>C<sub>s</sub> + F<sub>d</sub>C<sub>d</sub>
+              </div>
+              <div class="formula fragment fade-up">
+                C<sub>out</sub> = α<sub>s</sub>C<sub>s</sub> + (1 − α<sub>s</sub>)C<sub>d</sub>
+              </div>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 280px"
+                data-resource="R08-06"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-06.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-06</span><strong>源与目标的颜色混合</strong
+                  ><small class="ph-desc">红源、蓝目标，Alpha=0.25，RGB输出(0.25,0,0.75)</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-06.png</small>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                这里讨论RGB分量、默认FUNC_ADD。Alpha输出可用独立因子。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 Alpha混合；本组7分钟。建议本页70秒；课堂累计 13:10–14:20。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-06 · 生成图 ·
+              源与目标的颜色混合】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。三个色块与箭头，源红乘0.25，目标蓝乘0.75，相加得RGB(0.25,0,0.75)。使用归一化线性数值示意，文字数字正确，色块按数值显示；注明只讨论RGB。
+              【建议文件位置】images/chap08/ch08-R08-06.png
+            </aside>
+          </section>
+          <section id="sec-3-3" data-timing="70" data-page="13">
+            <span class="slide-no">#sec-3-3</span>
+            <div class="page-body">
+              <div class="eyebrow">Worked example · RGB</div>
+              <h2>红色片元覆盖蓝色背景：算一次</h2>
+              <div class="three-col">
+                <div class="card fragment fade-up">
+                  <h3>源颜色</h3>
+                  <div class="swatch" style="background: #ff0000">(1, 0, 0)</div>
+                </div>
+                <div class="card fragment fade-up">
+                  <h3>目标颜色</h3>
+                  <div class="swatch" style="background: #0000ff">(0, 0, 1)</div>
+                </div>
+                <div class="card fragment fade-up">
+                  <h3>混合结果</h3>
+                  <div class="swatch" style="background: #4000bf">(0.25, 0, 0.75)</div>
+                </div>
+              </div>
+              <div class="formula fragment fade-up">
+                0.25 × (1,0,0) + 0.75 × (0,0,1) = (0.25,0,0.75)
+              </div>
+              <div class="note-strip fragment fade-up">
+                α=0.25；目标是不透明蓝色。每个RGB分量分别计算。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 Alpha混合；本组7分钟。建议本页70秒；课堂累计 14:20–15:30。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-3-4" data-timing="70" data-page="14">
+            <span class="slide-no">#sec-3-4</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.3 · WebGL2</div>
+              <h2>如何设置混合规则？</h2>
+              <pre
+                class="fragment fade-up"
+              ><code data-noescape class="language-javascript nohighlight">gl.enable(gl.BLEND);
+gl.blendEquation(gl.FUNC_ADD);
+gl.blendFunc(gl.SRC_ALPHA,
+             gl.ONE_MINUS_SRC_ALPHA);</code></pre>
+              <table class="fragment fade-up">
+                <thead>
+                  <tr>
+                    <th>源因子</th>
+                    <th>目标因子</th>
+                    <th>效果</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>ONE</td>
+                    <td>ZERO</td>
+                    <td>覆盖</td>
+                  </tr>
+                  <tr>
+                    <td>SRC_ALPHA</td>
+                    <td>ONE_MINUS_SRC_ALPHA</td>
+                    <td>常规Alpha混合</td>
+                  </tr>
+                  <tr>
+                    <td>SRC_ALPHA</td>
+                    <td>ONE</td>
+                    <td>加权叠加</td>
+                  </tr>
+                  <tr>
+                    <td>ONE</td>
+                    <td>ONE</td>
+                    <td>累加</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="note-strip fragment fade-up">
+                默认未启用BLEND。若要正确累计Alpha，按需使用blendFuncSeparate。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 Alpha混合；本组7分钟。建议本页70秒；课堂累计 15:30–16:40。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-3-5" data-timing="70" data-page="15">
+            <span class="slide-no">#sec-3-5</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.2 · Image blending</div>
+              <h2>多幅图像也能使用混合合成</h2>
+              <div class="formula fragment fade-up">C = (C₁ + C₂ + … + Cₙ) / n</div>
+              <div class="two-col">
+                <div class="card fragment fade-up">
+                  <h3>均等贡献</h3>
+                  <p>从黑色开始，每幅图像预乘1/n后累加，或使用源Alpha=1/n、目标因子ONE。</p>
+                </div>
+                <div class="card fragment fade-up">
+                  <h3>实际限制</h3>
+                  <p>普通归一化颜色附件会量化并截取数值；多次累加可能损失精度。</p>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                Canvas与HTML背景的浏览器合成是另一个层次；不要与帧缓存内部混合混淆。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 Alpha混合；本组7分钟。建议本页70秒；课堂累计 16:40–17:50。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-3-6" data-timing="70" data-page="16">
+            <span class="slide-no">#sec-3-6</span>
+            <div class="page-body">
+              <div class="eyebrow">Interactive Demo · Predict → observe</div>
+              <h2>D08-02：混合因子改变什么？</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 405px"
+                data-resource="D08-02"
+                data-kind="Demo"
+                data-target="./Chap_demos/chap8/D08-02_Alpha混合实验台.html"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▣</div>
+                  <span class="asset-tag">Demo · D08-02</span><strong>Alpha混合实验台</strong
+                  ><small class="ph-desc">调节颜色、Alpha和混合因子，实时数值</small
+                  ><a
+                    href="./Chap_demos/chap8/D08-02_Alpha混合实验台.html"
+                    target="_blank"
+                    rel="noopener"
+                    >打开互动实验 ↗</a
+                  >
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                依次调α=0、0.25、1，再将目标因子改为ONE；预测后验证。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 Alpha混合；本组7分钟。建议本页70秒；课堂累计 17:50–19:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【D08-02 · Demo ·
+              Alpha混合实验台】
+              制作可独立运行的单页HTML教学Demo；全部CSS、JS内嵌，不使用外部库、CDN、图片或字体。1600×900适配，白底、深蓝#153653、蓝灰#597083、青蓝#11879B，大字号中文，响应式布局，所有控件实时更新，支持鼠标与触屏，提供重置及错误提示。SVG或Canvas
+              2D，源/目标颜色选择器，Alpha滑块0–1，模式ONE/ZERO、SRC_ALPHA/ONE_MINUS_SRC_ALPHA、SRC_ALPHA/ONE、ONE/ONE；显示RGB逐分量乘加及截取前后值；黑底红蓝两层可交换绘制顺序，两个Alpha分别可调。默认不透明目标，标明RGB数值模型，不模拟浏览器合成。
+              输出完整HTML代码；在现代浏览器运行核验交互和边界情况。
+              【建议文件位置】./Chap_demos/chap8/D08-02_Alpha混合实验台.html
+            </aside>
+          </section>
+        </section>
+        <section id="sec-4">
+          <section id="sec-4-1" data-timing="70" data-page="17">
+            <span class="slide-no">#sec-4-1</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.3 · Order dependence</div>
+              <h2>交换绘制顺序，为什么颜色不同？</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 390px"
+                data-resource="R08-07"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-07.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-07</span><strong>混合顺序影响结果</strong
+                  ><small class="ph-desc">黑背景，红蓝两层Alpha=0.5</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-07.png</small>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                黑背景、两个α=0.5表面：先蓝后红 (0.5,0,0.25)；先红后蓝 (0.25,0,0.5)。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 透明对象绘制；本组7分钟。建议本页70秒；课堂累计 19:00–20:10。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-07 · 生成图 ·
+              混合顺序影响结果】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。左右相同重叠矩形，左先蓝后红，重叠RGB(0.5,0,0.25)，右先红后蓝，RGB(0.25,0,0.5)。每栏显示两次计算和色块；严格使用黑色背景，非重叠区相同。
+              【建议文件位置】images/chap08/ch08-R08-07.png
+            </aside>
+          </section>
+          <section id="sec-4-2" data-timing="70" data-page="18">
+            <span class="slide-no">#sec-4-2</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.3 · Hidden surfaces</div>
+              <h2>透明立方体：隐藏面消除为什么不够？</h2>
+              <div class="split">
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 350px"
+                  data-resource="T08-02"
+                  data-kind="图"
+                  data-target="images/chap08/ch08-T08-02.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">教材图 · T08-02</span><strong>半透明立方体</strong
+                    ><small class="ph-desc">隐藏面消除开关的结果</small
+                    ><small
+                      >资源占位 · 本页演讲者备注含完整提示词/来源；复用上传教材
+                      chap8_clean.pdf，PDF第4页，图8.2</small
+                    ><small class="ph-target">images/chap08/ch08-T08-02.png</small>
+                  </div>
+                </div>
+                <p class="fragment fade-up lead">透明表面可能需要让后方可见的片元参与混合。</p>
+                <p class="fragment fade-up">完全关闭深度测试又可能错误显示不透明物体后方的片元。</p>
+                <div class="note-strip fragment fade-up">真正需要区分测试与写入。</div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 透明对象绘制；本组7分钟。建议本页70秒；课堂累计 20:10–21:20。
+              【讲解】教材两种结果用于说明现象；不把任一设置泛化为所有透明场景的正确算法。 【T08-02
+              · 教材图 · 半透明立方体】 复用上传教材 chap8_clean.pdf，PDF第4页，图8.2。
+              仅裁取图主体，保留原有图中必要标注，不重新生成；内部课堂使用。
+              【建议文件位置】images/chap08/ch08-T08-02.png
+            </aside>
+          </section>
+          <section id="sec-4-3" data-timing="70" data-page="19">
+            <span class="slide-no">#sec-4-3</span>
+            <div class="page-body">
+              <div class="eyebrow">Depth test vs depth write</div>
+              <h2>深度测试 ≠ 深度写入</h2>
+              <table class="fragment fade-up">
+                <thead>
+                  <tr>
+                    <th>状态</th>
+                    <th>效果</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>enable(DEPTH_TEST)</td>
+                    <td>比较当前片元与深度缓存</td>
+                  </tr>
+                  <tr>
+                    <td>depthMask(false)</td>
+                    <td>禁止更新深度缓存（测试仍可开启）</td>
+                  </tr>
+                  <tr>
+                    <td>depthMask(true)</td>
+                    <td>允许通过深度测试的片元更新深度</td>
+                  </tr>
+                  <tr>
+                    <td>disable(DEPTH_TEST)</td>
+                    <td>不执行深度测试，也不更新深度缓存</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="note-strip fragment fade-up">
+                透明片元不能阻止其他可见透明层参与混合；但仍应受到不透明物体遮挡。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 透明对象绘制；本组7分钟。建议本页70秒；课堂累计 21:20–22:30。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-4-4" data-timing="70" data-page="20">
+            <span class="slide-no">#sec-4-4</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.5 · Back to front</div>
+              <h2>常见半透明场景的绘制顺序</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 395px"
+                data-resource="R08-08"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-08.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-08</span><strong>透明场景绘制三阶段</strong
+                  ><small class="ph-desc">不透明 → 透明从远到近 → 恢复状态</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-08.png</small>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                不透明先绘制；透明从远到近，深度测试开、写入关、混合开；最后恢复。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 透明对象绘制；本组7分钟。建议本页70秒；课堂累计 22:30–23:40。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-08 · 生成图 ·
+              透明场景绘制三阶段】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。三栏，同一场景含一个不透明物体和前后两个不相交透明平面。第一栏深度测试开、写入开、混合关；第二栏深度测试开、写入关、混合开、远到近；第三栏恢复写入与混合状态。用z缓存格子表现透明阶段不更新深度。
+              【建议文件位置】images/chap08/ch08-R08-08.png
+            </aside>
+          </section>
+          <section id="sec-4-5" data-timing="70" data-page="21">
+            <span class="slide-no">#sec-4-5</span>
+            <div class="page-body">
+              <div class="eyebrow">Code · Two phases</div>
+              <h2>代码中如何组织两个绘制阶段？</h2>
+              <pre
+                class="fragment fade-up"
+              ><code data-noescape class="language-javascript nohighlight"><span class="cm">// Opaque pass</span>
+gl.enable(gl.DEPTH_TEST);
+gl.depthMask(true); gl.disable(gl.BLEND);
+drawOpaque();
+<span class="cm">// Transparent pass</span>
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+gl.depthMask(false);
+drawTransparentBackToFront();
+gl.depthMask(true); gl.disable(gl.BLEND);</code></pre>
+              <div class="note-strip fragment fade-up">
+                对象中心排序是近似；穿插多边形需要更复杂的排序或透明度算法。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 透明对象绘制；本组7分钟。建议本页70秒；课堂累计 23:40–24:50。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-4-6" data-timing="70" data-page="22">
+            <span class="slide-no">#sec-4-6</span>
+            <div class="page-body">
+              <div class="eyebrow">Interactive Demo · Depth & transparency</div>
+              <h2>D08-03：观察深度状态导致的错误</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 390px"
+                data-resource="D08-03"
+                data-kind="Demo"
+                data-target="./Chap_demos/chap8/D08-03_透明对象与深度控制.html"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▣</div>
+                  <span class="asset-tag">Demo · D08-03</span><strong>透明对象与深度控制</strong
+                  ><small class="ph-desc">混合、深度测试/写入、绘制顺序开关</small
+                  ><a
+                    href="./Chap_demos/chap8/D08-03_透明对象与深度控制.html"
+                    target="_blank"
+                    rel="noopener"
+                    >打开互动实验 ↗</a
+                  >
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                比较正确设置、开启透明深度写入、关闭深度测试、颠倒透明顺序。先预测，再操作。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 透明对象绘制；本组7分钟。建议本页70秒；课堂累计 24:50–26:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【D08-03 · Demo ·
+              透明对象与深度控制】
+              制作可独立运行的单页HTML教学Demo；全部CSS、JS内嵌，不使用外部库、CDN、图片或字体。1600×900适配，白底、深蓝#153653、蓝灰#597083、青蓝#11879B，大字号中文，响应式布局，所有控件实时更新，支持鼠标与触屏，提供重置及错误提示。真实WebGL2，三个可交互旋转对象或不相交透明平面与不透明球体；可切换混合、DEPTH_TEST、depthMask、远近排序、反序，实时显示当前绘制列表及正确/错误状态。先绘制不透明物，默认透明从远到近且测试开写入关，帧开始前恢复depthMask(true)再清除。提供固定观察视角便于重复验证。
+              输出完整HTML代码；在现代浏览器运行核验交互和边界情况。
+              【建议文件位置】./Chap_demos/chap8/D08-03_透明对象与深度控制.html
+            </aside>
+          </section>
+        </section>
+        <section id="sec-5">
+          <section id="sec-5-1" data-timing="60" data-page="23">
+            <span class="slide-no">#sec-5-1</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.4 · Coverage</div>
+              <h2>锯齿来自连续边缘与离散像素</h2>
+              <div class="split">
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 335px"
+                  data-resource="T08-03"
+                  data-kind="图"
+                  data-target="images/chap08/ch08-T08-03.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">教材图 · T08-03</span><strong>光栅直线与片元覆盖</strong
+                    ><small class="ph-desc">斜线跨越像素格</small
+                    ><small
+                      >资源占位 · 本页演讲者备注含完整提示词/来源；复用上传教材
+                      chap8_clean.pdf，PDF第6页，图8.3</small
+                    ><small class="ph-target">images/chap08/ch08-T08-03.png</small>
+                  </div>
+                </div>
+                <p class="fragment fade-up lead">斜线跨越多个像素格。</p>
+                <p class="fragment fade-up">
+                  单点判断只会产生“覆盖/不覆盖”；根据覆盖率混合边缘颜色，可得到过渡。
+                </p>
+                <div class="note-strip fragment fade-up">区别于第七章纹理缩小采样走样。</div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 反走样；本组4分钟。建议本页60秒；课堂累计 26:00–27:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【T08-03 · 教材图 ·
+              光栅直线与片元覆盖】 复用上传教材 chap8_clean.pdf，PDF第6页，图8.3。
+              仅裁取图主体，保留原有图中必要标注，不重新生成；内部课堂使用。
+              【建议文件位置】images/chap08/ch08-T08-03.png
+            </aside>
+          </section>
+          <section id="sec-5-2" data-timing="60" data-page="24">
+            <span class="slide-no">#sec-5-2</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.4 · Overlap</div>
+              <h2>覆盖率不能直接当作独立面积相加</h2>
+              <div class="split">
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 340px"
+                  data-resource="T08-04"
+                  data-kind="图"
+                  data-target="images/chap08/ch08-T08-04.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">教材图 · T08-04</span><strong>片元不重叠与重叠</strong
+                    ><small class="ph-desc">覆盖比例与空间重叠</small
+                    ><small
+                      >资源占位 · 本页演讲者备注含完整提示词/来源；复用上传教材
+                      chap8_clean.pdf，PDF第7–8页，图8.4、8.5</small
+                    ><small class="ph-target">images/chap08/ch08-T08-04.png</small>
+                  </div>
+                </div>
+                <p class="fragment fade-up">
+                  若两个片元在同一像素内重叠，覆盖面积需要扣除重叠部分。
+                </p>
+                <div class="formula fragment fade-up">α₁ + α₂ − α₁α₂</div>
+                <div class="note-strip fragment fade-up">
+                  上式是教材独立位置概率假设下的平均覆盖率。
+                </div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 反走样；本组4分钟。建议本页60秒；课堂累计 27:00–28:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【T08-04 · 教材图 ·
+              片元不重叠与重叠】 复用上传教材
+              chap8_clean.pdf，PDF第7–8页，图8.4、8.5。多幅图时并排拼接到同一个白底文件，保持相同比例及原图顺序。
+              仅裁取图主体，保留原有图中必要标注，不重新生成；内部课堂使用。
+              【建议文件位置】images/chap08/ch08-T08-04.png
+            </aside>
+          </section>
+          <section id="sec-5-3" data-timing="60" data-page="25">
+            <span class="slide-no">#sec-5-3</span>
+            <div class="page-body">
+              <div class="eyebrow">8.1.6 · MSAA</div>
+              <h2>多重采样：一个像素包含多个样本</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 350px"
+                data-resource="R08-10"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-10.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-10</span><strong>多重采样的覆盖率</strong
+                  ><small class="ph-desc">一个像素4个采样点，覆盖0/4、1/4、3/4、4/4</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-10.png</small>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                合成多个样本得到最终颜色；SAMPLE_COVERAGE并不创建多样本存储。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 反走样；本组4分钟。建议本页60秒；课堂累计 28:00–29:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-10 · 生成图 ·
+              多重采样的覆盖率】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。四格分别使用固定2×2采样点(0.25,0.25),(0.75,0.25),(0.25,0.75),(0.75,0.75)，用直线x+y&lt;t划分青色覆盖区，t依次0.3、0.75、1.25、1.8；严格标明0、1、3、4个覆盖点。下方对比同一斜边单点和4样本综合颜色，注明采样示意非具体硬件位置。
+              【建议文件位置】images/chap08/ch08-R08-10.png
+            </aside>
+          </section>
+          <section id="sec-5-4" data-timing="60" data-page="26">
+            <span class="slide-no">#sec-5-4</span>
+            <div class="page-body">
+              <div class="eyebrow">Interactive Demo · Coverage</div>
+              <h2>D08-04：移动斜边，观察覆盖比例</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 360px"
+                data-resource="D08-04"
+                data-kind="Demo"
+                data-target="./Chap_demos/chap8/D08-04_像素覆盖率与MSAA.html"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▣</div>
+                  <span class="asset-tag">Demo · D08-04</span><strong>像素覆盖率与MSAA</strong
+                  ><small class="ph-desc">单样本、4/8样本，实时统计</small
+                  ><a
+                    href="./Chap_demos/chap8/D08-04_像素覆盖率与MSAA.html"
+                    target="_blank"
+                    rel="noopener"
+                    >打开互动实验 ↗</a
+                  >
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                4样本覆盖3个→示意覆盖率0.75；真实硬件样本位置不必相同。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.1 反走样；本组4分钟。建议本页60秒；课堂累计 29:00–30:00。
+              【讲解】时间不足时仅用前页图；默认帧缓存可请求antialias，离屏MSAA需多样本Renderbuffer及resolve。
+              【D08-04 · Demo · 像素覆盖率与MSAA】
+              制作可独立运行的单页HTML教学Demo；全部CSS、JS内嵌，不使用外部库、CDN、图片或字体。1600×900适配，白底、深蓝#153653、蓝灰#597083、青蓝#11879B，大字号中文，响应式布局，所有控件实时更新，支持鼠标与触屏，提供重置及错误提示。SVG绘制固定网格和可拖动直线/三角形边缘，使用固定明确的样本坐标，逐像素计算覆盖样本数并平均颜色；点击格显示点位、覆盖数量、颜色。单样本与4/8样本并排，注明为教学模拟、非真实硬件MSAA。
+              输出完整HTML代码；在现代浏览器运行核验交互和边界情况。
+              【建议文件位置】./Chap_demos/chap8/D08-04_像素覆盖率与MSAA.html
+            </aside>
+          </section>
+        </section>
+        <section id="sec-6">
+          <section id="sec-6-1" data-timing="70" data-page="27">
+            <span class="slide-no">#sec-6-1</span>
+            <div class="page-body">
+              <div class="eyebrow">8.2 · Neighbourhood</div>
+              <h2>从一次纹理采样到邻域滤波</h2>
+              <div class="split">
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 340px"
+                  data-resource="T08-05"
+                  data-kind="图"
+                  data-target="images/chap08/ch08-T08-05.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">教材图 · T08-05</span><strong>滤波与卷积</strong
+                    ><small class="ph-desc">核覆盖输入图像邻域</small
+                    ><small
+                      >资源占位 · 本页演讲者备注含完整提示词/来源；复用上传教材
+                      chap8_clean.pdf，PDF第11页，图8.7</small
+                    ><small class="ph-target">images/chap08/ch08-T08-05.png</small>
+                  </div>
+                </div>
+                <p class="fragment fade-up lead">输出像素由输入邻域共同决定。</p>
+                <div class="formula fragment fade-up">B(x,y) = Σ K<sub>ij</sub>A(x+i,y+j)</div>
+                <div class="note-strip fragment fade-up">
+                  3×3核；边界需要明确处理，例如边缘钳制。
+                </div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.2 图像处理；本组7分钟。建议本页70秒；课堂累计 30:00–31:10。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【T08-05 · 教材图 ·
+              滤波与卷积】 复用上传教材 chap8_clean.pdf，PDF第11页，图8.7。
+              仅裁取图主体，保留原有图中必要标注，不重新生成；内部课堂使用。
+              【建议文件位置】images/chap08/ch08-T08-05.png
+            </aside>
+          </section>
+          <section id="sec-6-2" data-timing="70" data-page="28">
+            <span class="slide-no">#sec-6-2</span>
+            <div class="page-body">
+              <div class="eyebrow">8.2 · Kernel</div>
+              <h2>不同权重产生不同效果</h2>
+              <div class="two-col">
+                <div class="card fragment fade-up">
+                  <h3>加权平滑（1/16）</h3>
+                  <div class="matrix">1 2 1 2 4 2 1 2 1</div>
+                  <p>局部平均，降低差异。</p>
+                </div>
+                <div class="card fragment fade-up">
+                  <h3>拉普拉斯边缘检测</h3>
+                  <div class="matrix">0 −1 0 −1 4 −1 0 −1 0</div>
+                  <p>局部差分，突出变化。</p>
+                </div>
+              </div>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 220px"
+                data-resource="R08-12"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-12.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-12</span><strong>平滑与边缘检测</strong
+                  ><small class="ph-desc">相同合成灰度切片，原图/平滑/边缘</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-12.png</small>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                边缘结果可能为负，显示时可取绝对值或重新映射。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.2 图像处理；本组7分钟。建议本页70秒；课堂累计 31:10–32:20。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-12 · 生成图 ·
+              平滑与边缘检测】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。三联同一合成灰度切片（非患者图像），左原图、中3×3加权平滑、右拉普拉斯绝对值显示；边缘位置一致，平滑降低局部噪声同时弱化边缘。不要添加病灶标识或诊断信息。
+              【建议文件位置】images/chap08/ch08-R08-12.png
+            </aside>
+          </section>
+          <section id="sec-6-3" data-timing="70" data-page="29">
+            <span class="slide-no">#sec-6-3</span>
+            <div class="page-body">
+              <div class="eyebrow">Worked example · One output</div>
+              <h2>把卷积核放在中心像素上</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 380px"
+                data-resource="R08-11"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-11.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-11</span><strong>3×3卷积核与滑动窗口</strong
+                  ><small class="ph-desc">邻域矩阵与核对应相乘再求和</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-11.png</small>
+                </div>
+              </div>
+              <div class="formula fragment fade-up">
+                Σ(K<sub>ij</sub> × A<sub>ij</sub>) / 16 = 940 / 16 = 58.75
+              </div>
+              <div class="note-strip fragment fade-up">
+                输入中心100，输出58.75；平滑不是只改变中心像素本身。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.2 图像处理；本组7分钟。建议本页70秒；课堂累计 32:20–33:30。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-11 · 生成图 ·
+              3×3卷积核与滑动窗口】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。左侧5×5灰度网格，框出3×3邻域
+              20,20,20 / 20,100,80 /
+              20,80,80；中央权重1,2,1/2,4,2/1,2,1，除16；右侧输出58.75（加权和940除16）。另用箭头示意窗口移动一格，不改写输入。
+              【建议文件位置】images/chap08/ch08-R08-11.png
+            </aside>
+          </section>
+          <section id="sec-6-4" data-timing="70" data-page="30">
+            <span class="slide-no">#sec-6-4</span>
+            <div class="page-body">
+              <div class="eyebrow">GLSL ES 3.00 · Four neighbours</div>
+              <h2>着色器怎样读取邻域？</h2>
+              <pre
+                class="fragment fade-up"
+              ><code data-noescape class="language-javascript nohighlight"><span class="kw">vec2</span> d = 1.0 / <span class="kw">vec2</span>(textureSize(uTexture, 0));
+<span class="kw">vec4</span> l = texture(uTexture, vUV - <span class="kw">vec2</span>(d.x, 0));
+<span class="kw">vec4</span> r = texture(uTexture, vUV + <span class="kw">vec2</span>(d.x, 0));
+<span class="kw">vec4</span> b = texture(uTexture, vUV - <span class="kw">vec2</span>(0, d.y));
+<span class="kw">vec4</span> t = texture(uTexture, vUV + <span class="kw">vec2</span>(0, d.y));
+fColor = (l + r + b + t) / 4.0;</code></pre>
+              <div class="note-strip fragment fade-up">
+                四邻域平均。假设输出与输入尺寸一致、像素中心对齐、NEAREST与CLAMP_TO_EDGE；精确整数邻域可用texelFetch。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.2 图像处理；本组7分钟。建议本页70秒；课堂累计 33:30–34:40。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-6-5" data-timing="70" data-page="31">
+            <span class="slide-no">#sec-6-5</span>
+            <div class="page-body">
+              <div class="eyebrow">Interactive Demo · Filter lab</div>
+              <h2>D08-05：同一个图像，不同滤波器</h2>
+              <div class="split">
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 350px"
+                  data-resource="D08-05"
+                  data-kind="Demo"
+                  data-target="./Chap_demos/chap8/D08-05_图像卷积与滤波.html"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▣</div>
+                    <span class="asset-tag">Demo · D08-05</span><strong>图像卷积与滤波</strong
+                    ><small class="ph-desc">原图、结果和选定像素计算</small
+                    ><a
+                      href="./Chap_demos/chap8/D08-05_图像卷积与滤波.html"
+                      target="_blank"
+                      rel="noopener"
+                      >打开互动实验 ↗</a
+                    >
+                  </div>
+                </div>
+                <div
+                  class="media-shell asset-shell fragment fade-up"
+                  style="height: 350px"
+                  data-resource="T08-06"
+                  data-kind="图"
+                  data-target="images/chap08/ch08-T08-06.png"
+                >
+                  <div class="asset-holder">
+                    <div class="asset-pictogram">▧</div>
+                    <span class="asset-tag">教材图 · T08-06</span><strong>图像边缘增强</strong
+                    ><small class="ph-desc">原图与边缘增强结果</small
+                    ><small
+                      >资源占位 · 本页演讲者备注含完整提示词/来源；复用上传教材
+                      chap8_clean.pdf，PDF第16页，图8.9</small
+                    ><small class="ph-target">images/chap08/ch08-T08-06.png</small>
+                  </div>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up">
+                切换平滑、锐化、边缘检测，选择一个像素查看邻域与加权和。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.2 图像处理；本组7分钟。建议本页70秒；课堂累计 34:40–35:50。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【D08-05 · Demo ·
+              图像卷积与滤波】
+              制作可独立运行的单页HTML教学Demo；全部CSS、JS内嵌，不使用外部库、CDN、图片或字体。1600×900适配，白底、深蓝#153653、蓝灰#597083、青蓝#11879B，大字号中文，响应式布局，所有控件实时更新，支持鼠标与触屏，提供重置及错误提示。WebGL2实际纹理滤波加SVG数值表；使用内生合成灰度切片/阶跃图，切换均值、加权平滑、锐化、拉普拉斯绝对值；NEAREST、CLAMP_TO_EDGE，使用textureSize/texelFetch等明确采样，点击输出像素展示原始3×3邻域、权重、加权和与显示值，原始输入不可被覆盖。
+              输出完整HTML代码；在现代浏览器运行核验交互和边界情况。
+              【建议文件位置】./Chap_demos/chap8/D08-05_图像卷积与滤波.html 【T08-06 · 教材图 ·
+              图像边缘增强】 复用上传教材 chap8_clean.pdf，PDF第16页，图8.9。
+              仅裁取图主体，保留原有图中必要标注，不重新生成；内部课堂使用。
+              【建议文件位置】images/chap08/ch08-T08-06.png
+            </aside>
+          </section>
+          <section id="sec-6-6" data-timing="70" data-page="32">
+            <span class="slide-no">#sec-6-6</span>
+            <div class="page-body">
+              <div class="eyebrow">8.2.1 · Multipass effects</div>
+              <h2>多次绘制还能产生哪些图像效果？</h2>
+              <div
+                class="media-shell asset-shell fragment fade-up"
+                style="height: 370px"
+                data-resource="R08-13"
+                data-kind="图"
+                data-target="images/chap08/ch08-R08-13.png"
+              >
+                <div class="asset-holder">
+                  <div class="asset-pictogram">▧</div>
+                  <span class="asset-tag">生成图 · R08-13</span><strong>运动模糊与景深</strong
+                  ><small class="ph-desc">时间累积与视点抖动对比</small
+                  ><small>资源占位 · 本页演讲者备注含完整提示词/来源</small
+                  ><small class="ph-target">images/chap08/ch08-R08-13.png</small>
+                </div>
+              </div>
+              <div class="two-col">
+                <div class="card fragment fade-up">
+                  <h3>运动模糊</h3>
+                  <p>多个时刻的绘制结果加权合成。</p>
+                </div>
+                <div class="card fragment fade-up">
+                  <h3>景深</h3>
+                  <p>扰动观察视点，保持焦平面对齐，再合成。</p>
+                </div>
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】8.2 图像处理；本组7分钟。建议本页70秒；课堂累计 35:50–37:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。 【R08-13 · 生成图 ·
+              运动模糊与景深】
+              生成一张大学《计算机图形学》课件教学示意图。16:9横向，1920×1080；纯白或真实RGBA透明背景（禁止棋盘格假透明）；深蓝#153653、蓝灰#597083、青蓝#11879B，少量琥珀色标重点；二维矢量教材风格，中文印刷体大字号，线条清楚、留白充足，适合80人教室后排辨认。无页眉页脚、Logo、水印、摄影背景或装饰渐变。左栏球体沿轨迹多次不同位置曝光并平均，背景固定；右栏三个不同深度的物体，焦平面内保持清晰、其他位置模糊，示意多个略微偏移视点对焦平面保持对齐。不要将两种模糊解释为同一种卷积。
+              【建议文件位置】images/chap08/ch08-R08-13.png
+            </aside>
+          </section>
+        </section>
+        <section id="sec-7">
+          <section id="sec-7-1" data-timing="60" data-page="33">
+            <span class="slide-no">#sec-7-1</span>
+            <div class="page-body">
+              <div class="eyebrow">Quick check · 1</div>
+              <h2>随堂测验：Alpha混合</h2>
+              <div class="question-card fragment fade-up">
+                <div class="q">蓝色目标(0,0,1)，红色源(1,0,0)，α=0.25。常规混合结果？</div>
+                <div class="answers">
+                  <span>A. (0.75,0,0.25)</span><span>B. (0.25,0,0.75)</span><span>C. (1,0,1)</span
+                  ><span>D. (0.25,0,0.25)</span>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up ok">答案 B。源权重0.25，目标权重0.75。</div>
+            </div>
+            <aside class="notes">
+              【教学环节】测验与小结；本组3分钟。建议本页60秒；课堂累计 37:00–38:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-7-2" data-timing="60" data-page="34">
+            <span class="slide-no">#sec-7-2</span>
+            <div class="page-body">
+              <div class="eyebrow">Quick check · 2</div>
+              <h2>随堂测验：透明对象</h2>
+              <div class="question-card fragment fade-up">
+                <div class="q">已绘制不透明物体，随后绘制普通半透明对象，应如何设置？</div>
+                <div class="answers">
+                  <span>A. 关闭深度测试</span><span>B. 开测试与写入，近到远</span
+                  ><span>C. 开测试、关写入，远到近</span><span>D. 关闭混合</span>
+                </div>
+              </div>
+              <div class="note-strip fragment fade-up ok">
+                答案 C。保留不透明物体的深度遮挡，同时允许透明层共同贡献颜色。
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】测验与小结；本组3分钟。建议本页60秒；课堂累计 38:00–39:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+          <section id="sec-7-3" data-timing="60" data-page="35">
+            <span class="slide-no">#sec-7-3</span>
+            <div class="page-body">
+              <div class="eyebrow">Summary · Next lesson</div>
+              <h2>从保存数据到处理数据</h2>
+              <div class="flow">
+                <span class="node fragment fade-up">颜色/深度/模板</span
+                ><span class="arrow fragment fade-up">→</span
+                ><span class="node fragment fade-up">测试与混合</span
+                ><span class="arrow fragment fade-up">→</span
+                ><span class="node fragment fade-up">邻域图像处理</span>
+              </div>
+              <div class="note-strip fragment fade-up">
+                下一课：如何让本次绘制结果成为下次绘制输入，而不必读回CPU？
+              </div>
+            </div>
+            <aside class="notes">
+              【教学环节】测验与小结；本组3分钟。建议本页60秒；课堂累计 39:00–40:00。
+              【讲解】按Fragment逐步讲解；先让学生关注本页核心问题，再揭示结论。
+            </aside>
+          </section>
+        </section>
+      </div>
+    </div>
+    <div class="fallback-hud">
+      <button id="fallback-prev" aria-label="上一页">◀</button><span id="fallback-number">1/1</span
+      ><button id="fallback-next" aria-label="下一页">▶</button
+      ><span>方向键翻页 · Shift+←/→跳页 · S/N备注</span>
+    </div>
+    <div id="notes-panel" hidden>
+      <button id="close-notes">关闭</button><strong>演讲者备注 / 素材提示词</strong>
+      <div id="notes-text"></div>
+    </div>
+    <script src="/vendor/reveal/reveal.js"></script>
+    <script src="/vendor/reveal/zoom/zoom.js"></script>
+    <script src="/vendor/reveal/notes/notes.js"></script>
+    <script src="/vendor/reveal/search/search.js"></script>
+    <script src="/vendor/reveal/highlight/highlight.js"></script>
+    <script>
+      (function () {
+        const shells = [...document.querySelectorAll('.asset-shell[data-resource]')];
+        shells.forEach((shell) => {
+          const target = shell.dataset.target;
+          if (shell.dataset.kind === '图') {
+            const img = new Image();
+            img.onload = () => {
+              img.className = 'media-loaded';
+              img.alt = shell.querySelector('strong')?.textContent || '教学图';
+              shell.replaceChildren(img);
+            };
+            img.onerror = () => {};
+            img.src = target;
+          } else {
+            if (shell.dataset.embed === 'true') {
+              const frame = document.createElement('iframe');
+              frame.className = 'demo-loaded';
+              frame.title = shell.querySelector('strong')?.textContent || '教学Demo';
+              frame.src = target;
+              shell.replaceChildren(frame);
+            }
+          }
+        });
+        const all = [...document.querySelector('.slides').querySelectorAll('section')],
+          pages = all.filter((s) => !s.querySelector(':scope > section'));
+        const printMode = new URLSearchParams(location.search).has('print-pdf');
+        const panel = document.getElementById('notes-panel'),
+          notesText = document.getElementById('notes-text');
+        const plugins = [];
+        function showNotes(page) {
+          notesText.textContent =
+            page?.querySelector('aside.notes')?.innerText ||
+            page?.querySelector('aside.notes')?.textContent ||
+            '无备注';
+          panel.hidden = !panel.hidden;
+        }
+        document.getElementById('close-notes').onclick = () => (panel.hidden = true);
+        if (window.Reveal && typeof Reveal.initialize === 'function') {
+          for (const pl of [
+            window.RevealZoom,
+            window.RevealNotes,
+            window.RevealSearch,
+            window.RevealHighlight,
+          ])
+            if (pl) plugins.push(pl);
+          Reveal.initialize({
+            width: 1600,
+            height: 900,
+            margin: 0.055,
+            minScale: 0.2,
+            maxScale: 1.5,
+            defaultTiming: 60,
+            totalTime: 2400,
+            controls: true,
+            progress: true,
+            slideNumber: 'c/t',
+            center: true,
+            transition: 'fade',
+            backgroundTransition: 'fade',
+            hash: false,
+            plugins,
+          });
+          addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'n') {
+              e.preventDefault();
+              showNotes(Reveal.getCurrentSlide());
+            }
+          });
+          return;
+        }
+        document.body.classList.add('fallback');
+        const bar = document.getElementById('fallback-number');
+        let idx = Number(new URLSearchParams(location.search).get('slide') || '1') - 1;
+        if (!Number.isFinite(idx)) idx = 0;
+        idx = Math.max(0, Math.min(idx, pages.length - 1));
+        function fit() {
+          document.documentElement.style.setProperty(
+            '--fallback-scale',
+            String(Math.min(innerWidth / 1600, innerHeight / 900) * 0.96),
+          );
+        }
+        function fragments(page) {
+          return [...page.querySelectorAll('.fragment')];
+        }
+        function setPage(i, restoreAll = false) {
+          idx = Math.max(0, Math.min(i, pages.length - 1));
+          all.forEach((s) => s.classList.remove('is-visible', 'is-parent-active'));
+          const page = pages[idx];
+          page.classList.add('is-visible');
+          const parent = page.parentElement.closest('section');
+          if (parent) parent.classList.add('is-parent-active');
+          pages.forEach((s, j) =>
+            fragments(s).forEach((f) =>
+              f.classList.toggle('visible', j < idx || (j === idx && restoreAll)),
+            ),
+          );
+          bar.textContent = idx + 1 + '/' + pages.length;
+          if (!panel.hidden) notesText.textContent = page.querySelector('aside.notes').textContent;
+        }
+        function next() {
+          const hidden = fragments(pages[idx]).find((f) => !f.classList.contains('visible'));
+          if (hidden) {
+            hidden.classList.add('visible');
+            return;
+          }
+          if (idx < pages.length - 1) setPage(idx + 1);
+        }
+        function prev() {
+          const visible = fragments(pages[idx]).filter((f) => f.classList.contains('visible'));
+          if (visible.length) {
+            visible[visible.length - 1].classList.remove('visible');
+            return;
+          }
+          if (idx > 0) setPage(idx - 1, true);
+        }
+        if (printMode) {
+          document.body.classList.add('fallback-print');
+          all.forEach((s) => s.classList.add('is-visible', 'is-parent-active'));
+          document.querySelectorAll('.fragment').forEach((f) => f.classList.add('visible'));
+        } else {
+          setPage(idx);
+          document.getElementById('fallback-prev').onclick = prev;
+          document.getElementById('fallback-next').onclick = next;
+          addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+              panel.hidden = true;
+              return;
+            }
+            if (e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'n') {
+              e.preventDefault();
+              showNotes(pages[idx]);
+              return;
+            }
+            if (e.shiftKey && e.key === 'ArrowRight') {
+              e.preventDefault();
+              setPage(idx + 1);
+              return;
+            }
+            if (e.shiftKey && e.key === 'ArrowLeft') {
+              e.preventDefault();
+              setPage(idx - 1, true);
+              return;
+            }
+            if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) {
+              e.preventDefault();
+              next();
+            } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) {
+              e.preventDefault();
+              prev();
+            }
+          });
+        }
+        fit();
+        addEventListener('resize', fit);
+      })();
+    </script>
+  </body>
+</html>

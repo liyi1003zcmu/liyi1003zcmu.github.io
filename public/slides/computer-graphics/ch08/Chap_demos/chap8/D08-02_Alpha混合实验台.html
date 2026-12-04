@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D08-02 · Alpha混合实验台</title>
+    <style>
+      :root {
+        --bg-page: #f8fafc;
+        --bg-card: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --navy: #153653;
+        --slate: #597083;
+        --cyan: #11879b;
+        --cyan-dark: #0d6978;
+        --cyan-light: #e6f4f7;
+        --amber: #d97706;
+        --border: #dce7ee;
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg-page);
+        color: var(--navy);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        background: var(--bg-card);
+        border-bottom: 2px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .app-title {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .app-sub {
+        font-size: 13px;
+        color: var(--slate);
+      }
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--cyan);
+        background: #fff;
+      }
+      button.active {
+        background: var(--cyan);
+        color: #fff;
+        border-color: var(--cyan);
+      }
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 410px;
+        gap: 16px;
+        padding: 14px 20px;
+        max-width: 1680px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      .left-col {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .stage-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        flex: 1;
+      }
+      .card {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--navy);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      canvas {
+        width: 100%;
+        height: 320px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        display: block;
+      }
+      .formula-box {
+        background: var(--bg-subtle);
+        border-left: 5px solid var(--cyan);
+        border-radius: 8px;
+        padding: 12px 14px;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.65;
+      }
+      .explain-bar {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-left: 5px solid var(--amber);
+        border-radius: 10px;
+        padding: 10px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      aside {
+        background: var(--bg-card);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grp {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grp:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+      .grp-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--cyan-dark);
+      }
+      .row-between {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13.5px;
+        font-weight: 600;
+        gap: 10px;
+      }
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--cyan);
+        cursor: pointer;
+      }
+      input[type='color'] {
+        width: 46px;
+        height: 28px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        cursor: pointer;
+        background: none;
+      }
+      select {
+        width: 100%;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 6px 10px;
+        border-radius: 7px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-page);
+        color: var(--navy);
+      }
+      .val-tag {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        color: var(--cyan-dark);
+        background: var(--cyan-light);
+        padding: 1px 7px;
+        border-radius: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="app-title">D08-02 · Alpha 混合实验台（逐分量 RGB 计算与顺序敏感性）</div>
+        <div class="app-sub">
+          教学数值模型：C<sub>out</sub> = clamp(F<sub>s</sub>·C<sub>s</sub> +
+          F<sub>d</sub>·C<sub>d</sub>, 0, 1) · 非浏览器 CSS 合成
+        </div>
+      </div>
+      <button id="btn-reset">重置默认参数</button>
+    </header>
+    <main>
+      <section class="left-col">
+        <div class="stage-grid">
+          <div class="card">
+            <div class="card-title">
+              <span>1. 单像素源/目标混合计算</span
+              ><span class="val-tag" id="mode-tag">SRC_ALPHA / 1-SRC_ALPHA</span>
+            </div>
+            <canvas id="c-single" width="460" height="320"></canvas>
+            <div class="formula-box" id="math-readout"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">
+              <span>2. 黑底红蓝双层顺序实验</span><button id="btn-swap">交换绘制顺序</button>
+            </div>
+            <canvas id="c-order" width="460" height="320"></canvas>
+            <div class="formula-box" id="order-readout"></div>
+          </div>
+        </div>
+        <div class="explain-bar">
+          <strong style="color: var(--amber)">核心结论：</strong>常规半透明混合
+          <code>(1 − α<sub>s</sub>)</code>
+          会衰减后方颜色，因此<strong>绘制顺序不同，最终像素颜色就不同</strong>；而
+          <code>ONE / ONE</code> 或 <code>SRC_ALPHA / ONE</code> 累加混合满足加法交换律。
+        </div>
+      </section>
+      <aside>
+        <div class="grp">
+          <div class="grp-title">1. 混合因子模式 (blendFunc)</div>
+          <select id="sel-mode">
+            <option value="alpha" selected>SRC_ALPHA, ONE_MINUS_SRC_ALPHA（常规半透明）</option>
+            <option value="add_alpha">SRC_ALPHA, ONE（光效/粒子累加）</option>
+            <option value="add_one">ONE, ONE（等权直接相加）</option>
+            <option value="replace">ONE, ZERO（完全覆盖，等价关混合）</option>
+          </select>
+        </div>
+        <div class="grp">
+          <div class="grp-title">2. 单像素实验参数</div>
+          <div class="row-between">
+            <span>源颜色 C<sub>s</sub> (Source)</span
+            ><input type="color" id="col-s" value="#ef4444" />
+          </div>
+          <div class="row-between">
+            <span>源 Alpha (α<sub>s</sub>)</span><span class="val-tag" id="val-as">0.25</span>
+          </div>
+          <input type="range" id="rng-as" min="0" max="1" step="0.05" value="0.25" />
+          <div class="row-between">
+            <span>目标颜色 C<sub>d</sub> (Dest · 不透明)</span
+            ><input type="color" id="col-d" value="#2563eb" />
+          </div>
+        </div>
+        <div class="grp">
+          <div class="grp-title">3. 黑底双层顺序实验参数</div>
+          <div class="row-between">
+            <span>红色层 Alpha (α<sub>red</sub>)</span><span class="val-tag" id="val-ar">0.50</span>
+          </div>
+          <input type="range" id="rng-ar" min="0" max="1" step="0.05" value="0.5" />
+          <div class="row-between">
+            <span>蓝色层 Alpha (α<sub>blue</sub>)</span
+            ><span class="val-tag" id="val-ab">0.50</span>
+          </div>
+          <input type="range" id="rng-ab" min="0" max="1" step="0.05" value="0.5" />
+        </div>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        const el = {
+          mode: document.getElementById('sel-mode'),
+          colS: document.getElementById('col-s'),
+          colD: document.getElementById('col-d'),
+          rngAs: document.getElementById('rng-as'),
+          valAs: document.getElementById('val-as'),
+          rngAr: document.getElementById('rng-ar'),
+          valAr: document.getElementById('val-ar'),
+          rngAb: document.getElementById('rng-ab'),
+          valAb: document.getElementById('val-ab'),
+          btnSwap: document.getElementById('btn-swap'),
+          btnReset: document.getElementById('btn-reset'),
+          modeTag: document.getElementById('mode-tag'),
+          mathOut: document.getElementById('math-readout'),
+          orderOut: document.getElementById('order-readout'),
+          cSingle: document.getElementById('c-single'),
+          cOrder: document.getElementById('c-order'),
+        };
+        let redFirst = true;
+
+        function hex2rgb(hex) {
+          return [
+            parseInt(hex.slice(1, 3), 16) / 255,
+            parseInt(hex.slice(3, 5), 16) / 255,
+            parseInt(hex.slice(5, 7), 16) / 255,
+          ];
+        }
+        function rgbStr(c) {
+          return `rgb(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)})`;
+        }
+        function fmt(c) {
+          return `(${c[0].toFixed(2)}, ${c[1].toFixed(2)}, ${c[2].toFixed(2)})`;
+        }
+
+        function blend(cs, as, cd, mode) {
+          let fs = 1,
+            fd = 0;
+          if (mode === 'alpha') {
+            fs = as;
+            fd = 1 - as;
+          } else if (mode === 'add_alpha') {
+            fs = as;
+            fd = 1;
+          } else if (mode === 'add_one') {
+            fs = 1;
+            fd = 1;
+          }
+          const raw = [fs * cs[0] + fd * cd[0], fs * cs[1] + fd * cd[1], fs * cs[2] + fd * cd[2]];
+          const clamped = raw.map((v) => Math.min(1, Math.max(0, v)));
+          return { fs, fd, raw, clamped };
+        }
+
+        function update() {
+          const mode = el.mode.value;
+          const as = parseFloat(el.rngAs.value),
+            ar = parseFloat(el.rngAr.value),
+            ab = parseFloat(el.rngAb.value);
+          el.valAs.textContent = as.toFixed(2);
+          el.valAr.textContent = ar.toFixed(2);
+          el.valAb.textContent = ab.toFixed(2);
+          const tagMap = {
+            alpha: 'SRC_ALPHA / 1-SRC_ALPHA',
+            add_alpha: 'SRC_ALPHA / ONE',
+            add_one: 'ONE / ONE',
+            replace: 'ONE / ZERO',
+          };
+          el.modeTag.textContent = tagMap[mode];
+
+          const cs = hex2rgb(el.colS.value),
+            cd = hex2rgb(el.colD.value);
+          const res = blend(cs, as, cd, mode);
+
+          // 绘制图1：目标底 + 源叠加
+          const ctx1 = el.cSingle.getContext('2d');
+          ctx1.fillStyle = '#F8FAFC';
+          ctx1.fillRect(0, 0, 460, 320);
+          ctx1.fillStyle = rgbStr(cd);
+          ctx1.fillRect(40, 50, 200, 200);
+          ctx1.fillStyle = rgbStr(cs);
+          ctx1.fillRect(220, 50, 200, 200);
+          ctx1.fillStyle = rgbStr(res.clamped);
+          ctx1.fillRect(150, 90, 160, 140);
+          ctx1.strokeStyle = '#153653';
+          ctx1.lineWidth = 2;
+          ctx1.strokeRect(150, 90, 160, 140);
+          ctx1.fillStyle = '#FFFFFF';
+          ctx1.font = 'bold 15px sans-serif';
+          ctx1.textAlign = 'center';
+          ctx1.fillText('目标 Cd', 95, 155);
+          ctx1.fillText('源 Cs', 365, 155);
+          ctx1.fillText('混合 Cout', 230, 165);
+
+          el.mathOut.innerHTML =
+            `Fs=${res.fs.toFixed(2)}, Fd=${res.fd.toFixed(2)}<br>` +
+            `截取前: ${fmt(res.raw)}<br>` +
+            `截取后: <strong>${fmt(res.clamped)}</strong>`;
+
+          // 绘制图2：黑底红蓝双层
+          const ctx2 = el.cOrder.getContext('2d');
+          ctx2.fillStyle = '#0F172A';
+          ctx2.fillRect(0, 0, 460, 320);
+          const red = [1, 0.15, 0.15],
+            blue = [0.15, 0.45, 1];
+          const first = redFirst ? { c: red, a: ar, name: '红' } : { c: blue, a: ab, name: '蓝' };
+          const second = redFirst ? { c: blue, a: ab, name: '蓝' } : { c: red, a: ar, name: '红' };
+          const step1 = blend(first.c, first.a, [0.06, 0.09, 0.16], mode).clamped;
+          const step2 = blend(second.c, second.a, step1, mode).clamped;
+
+          ctx2.fillStyle = rgbStr(step1);
+          ctx2.fillRect(70, 55, 180, 175);
+          ctx2.fillStyle = rgbStr(blend(second.c, second.a, [0.06, 0.09, 0.16], mode).clamped);
+          ctx2.fillRect(210, 90, 180, 175);
+          ctx2.fillStyle = rgbStr(step2);
+          ctx2.fillRect(210, 90, 40, 140);
+          ctx2.strokeStyle = '#FFFFFF';
+          ctx2.lineWidth = 2;
+          ctx2.strokeRect(210, 90, 40, 140);
+          ctx2.fillStyle = '#FFFFFF';
+          ctx2.font = 'bold 14px sans-serif';
+          ctx2.textAlign = 'center';
+          ctx2.fillText(`先绘${first.name}`, 135, 145);
+          ctx2.fillText(`后绘${second.name}`, 320, 180);
+
+          el.orderOut.innerHTML =
+            `当前顺序: 黑底 → <strong>${first.name}</strong>(α=${first.a.toFixed(2)}) → <strong>${second.name}</strong>(α=${second.a.toFixed(2)})<br>` +
+            `重叠区最终 RGB: <strong>${fmt(step2)}</strong>`;
+        }
+
+        [el.mode, el.colS, el.colD, el.rngAs, el.rngAr, el.rngAb].forEach((x) =>
+          x.addEventListener('input', update),
+        );
+        el.btnSwap.onclick = () => {
+          redFirst = !redFirst;
+          update();
+        };
+        el.btnReset.onclick = () => {
+          el.mode.value = 'alpha';
+          el.colS.value = '#ef4444';
+          el.colD.value = '#2563eb';
+          el.rngAs.value = 0.25;
+          el.rngAr.value = 0.5;
+          el.rngAb.value = 0.5;
+          redFirst = true;
+          update();
+        };
+        update();
+      })();
+    </script>
+  </body>
+</html>

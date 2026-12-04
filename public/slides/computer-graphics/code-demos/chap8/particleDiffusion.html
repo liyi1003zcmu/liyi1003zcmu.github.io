@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>第八章 · 粒子轨迹与 Ping-pong 扩散</title>
+    <link rel="stylesheet" href="../demo.css" />
+  </head>
+  <body>
+    <script id="vertex-shader1" type="x-shader/x-vertex">
+      #version 300 es
+
+      in vec2 aPosition1;
+      in vec2 aTexCoord;
+
+      out vec2 vTexCoord;
+
+      void main()
+      {
+          gl_Position = vec4(aPosition1, 0.0, 1.0);
+          vTexCoord = aTexCoord;
+
+      }
+    </script>
+
+    <script id="vertex-shader2" type="x-shader/x-vertex">
+      #version 300 es
+
+      in  vec2 aPosition2;
+      uniform float uPointSize;
+
+      void main()
+      {
+          gl_PointSize = uPointSize;
+          gl_Position = vec4(aPosition2, 0.0, 1.0);
+      }
+    </script>
+
+    <script id="fragment-shader1" type="x-shader/x-fragment">
+      #version 300 es
+
+      precision mediump float;
+
+      uniform sampler2D uTextureMap;
+      uniform float uDistance;
+      uniform float uScale;
+
+      in vec2 vTexCoord;
+      out vec4 fColor;
+
+      void main()
+      {
+          float x = vTexCoord.x;
+          float y = vTexCoord.y;
+          fColor = (texture( uTextureMap, vec2(x+uDistance, y))
+                         +texture( uTextureMap, vec2(x, y+uDistance))
+                         +texture( uTextureMap, vec2(x-uDistance, y))
+                         +texture( uTextureMap, vec2(x, y-uDistance)))/uScale;
+
+      }
+    </script>
+    <script id="fragment-shader2" type="x-shader/x-fragment">
+      #version 300 es
+
+      precision mediump float;
+
+      out vec4 fColor;
+
+      uniform vec4 uColor;
+      void
+      main()
+      {
+          fColor = uColor;
+
+      }
+    </script>
+
+    <script type="text/javascript" src="../js/common/initShaders.js"></script>
+    <script type="text/javascript" src="../js/common/MVnew.js"></script>
+    <script type="text/javascript" src="../js/ch08/particleDiffusion.js"></script>
+
+    <canvas id="gl-canvas" width="1024" height="1024">
+      Oops ... your browser doesn't support the HTML5 canvas element
+    </canvas>
+  </body>
+</html>
